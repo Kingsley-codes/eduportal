@@ -1,26 +1,45 @@
-@import "tailwindcss";
-
+﻿@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fcf9f5;
+  --surface: #ffffff;
+  --foreground: #211a1e;
+  --muted: #71666d;
+  --border: #e8e0e3;
+  --primary: #521f35;
+  --tint: #f0e3e7;
 }
-
+.dark {
+  --background: #181216;
+  --surface: #231b21;
+  --foreground: #f8f0f3;
+  --muted: #bfb1ba;
+  --border: #42333d;
+  --primary: #e8bccc;
+  --tint: #3d2734;
+}
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-tint: var(--tint);
+  --font-sans: var(--font-jakarta);
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-jakarta), Arial, sans-serif;
+}
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+button,
+a,
+input,
+select {
+  -webkit-tap-highlight-color: transparent;
 }
