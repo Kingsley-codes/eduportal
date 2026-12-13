@@ -1,7 +1,13 @@
 ﻿"use client";
 import { useState } from "react";
 import { usePortal } from "@/components/portal-context";
-import { api, buttonClass, inputClass, roleLabel } from "@/lib/api";
+import {
+  accountIdFields,
+  api,
+  buttonClass,
+  inputClass,
+  roleLabel,
+} from "@/lib/api";
 export default function Profile() {
   const { account, category, reloadAccount } = usePortal();
   const [busy, setBusy] = useState(false);
@@ -86,6 +92,14 @@ export default function Profile() {
             />
           </label>
           <dl className="grid gap-6 py-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted">
+                <span className="capitalize">{category}</span> ID
+              </dt>
+              <dd className="mt-2 break-words font-mono text-sm">
+                {account[accountIdFields[category]] ?? "Pending assignment"}
+              </dd>
+            </div>
             <div>
               <dt className="text-xs text-muted">Email address</dt>
               <dd className="mt-2 break-words text-sm">{account.email}</dd>

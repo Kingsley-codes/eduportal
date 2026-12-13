@@ -140,6 +140,14 @@ export default function StaffDetail({
               <p className="mt-2 text-sm text-muted">
                 {roleLabel(detail.account.role)} · {detail.account.email}
               </p>
+              <p className="mt-2 text-sm text-muted">
+                {category === "admin" ? "Admin ID" : "Teacher ID"}{" "}
+                <span className="font-mono">
+                  {(category === "admin"
+                    ? detail.account.adminID
+                    : detail.account.teacherID) ?? "Pending assignment"}
+                </span>
+              </p>
             </div>
           </div>
           <div className="mt-8 grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]">

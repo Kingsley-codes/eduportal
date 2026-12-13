@@ -1,6 +1,17 @@
 ﻿export type Category = "admin" | "teacher" | "parent" | "student";
+export const accountIdFields = {
+  admin: "adminID",
+  teacher: "teacherID",
+  parent: "parentID",
+  student: "StudentID",
+} as const satisfies Record<Category, string>;
+
 export type Account = {
   _id: string;
+  adminID?: string;
+  teacherID?: string;
+  parentID?: string;
+  StudentID?: string;
   firstName: string;
   lastName: string;
   email: string;

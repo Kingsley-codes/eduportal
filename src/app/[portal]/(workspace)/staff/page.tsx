@@ -4,6 +4,7 @@ import Link from "next/link";
 import Dialog from "@/components/dialog";
 import { Plus, Search, ArrowUpRight, Users, X } from "lucide-react";
 import {
+  accountIdFields,
   api,
   buttonClass,
   inputClass,
@@ -20,7 +21,7 @@ type Directory = {
 };
 export default function Staff() {
   const { category: portal, account } = usePortal();
-  const [category, setCategory] = useState("teacher");
+  const [category, setCategory] = useState<"teacher" | "admin">("teacher");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -134,7 +135,7 @@ export default function Staff() {
         aria-label="Staff category"
         className="mt-8 flex gap-7 border-b border-border"
       >
-        {["teacher", "admin"].map((value) => (
+        {(["teacher", "admin"] as const).map((value) => (
           <button
             key={value}
             role="tab"
@@ -221,6 +222,7 @@ export default function Staff() {
               <thead className="border-b border-border bg-background text-xs text-muted">
                 <tr>
                   <th className="px-5 py-4 font-medium">Staff member</th>
+                  <th className="px-5 py-4 font-medium">Staff ID</th>
                   <th className="px-5 py-4 font-medium">Role</th>
                   <th className="px-5 py-4 font-medium">Status</th>
                   <th className="px-5 py-4 font-medium">
@@ -242,6 +244,9 @@ export default function Staff() {
                         {person.firstName} {person.lastName}
                       </Link>
                       <p className="mt-1 text-xs text-muted">{person.email}</p>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-5 font-mono text-xs">
+                      {person[accountIdFields[category]] ?? "Pending assignment"}
                     </td>
                     <td className="whitespace-nowrap px-5 py-5 text-muted">
                       {roleLabel(person.role)}
