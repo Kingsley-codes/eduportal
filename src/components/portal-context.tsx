@@ -24,9 +24,11 @@ export function usePortal() {
 }
 export default function PortalProvider({
   category,
+  loading,
   children,
 }: {
   category: Category;
+  loading: React.ReactNode;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -39,9 +41,13 @@ export default function PortalProvider({
     async function load() {
       try {
         const [user, branding] = await Promise.all([
-          api<Account>(`/api/auth/${category}/me`).catch(async error => {
-            if (!(error instanceof ApiError) || error.status !== 401) throw error;
-            await api(`/api/auth/${category}/refresh`, { method: "POST", body: "{}" });
+          api<Account>(`/api/auth/${category}/me`).catch(async (error) => {
+            if (!(error instanceof ApiError) || error.status !== 401)
+              throw error;
+            await api(`/api/auth/${category}/refresh`, {
+              method: "POST",
+              body: "{}",
+            });
             return api<Account>(`/api/auth/${category}/me`);
           }),
           api<School>("/api/school"),
@@ -74,42 +80,39 @@ export default function PortalProvider({
   async function reloadAccount() {
     setAccount(await api<Account>(`/api/auth/${category}/me`));
   }
-  if (!account)
+  if (!account) {
+    if (!error) return loading;
     return (
       <main
         id="main"
         className="flex min-h-screen items-center justify-center p-6"
       >
         <div className="max-w-md rounded-xl border border-border bg-surface p-8 text-center">
-          <p role="status" className="font-semibold">
-            {error
-              ? "Your workspace could not be opened"
-              : "Opening your school workspace…"}
+          <h1 className="font-semibold">Your workspace could not be opened</h1>
+          <p role="alert" className="mt-3 text-sm text-muted">
+            {error}
           </p>
-          {error && (
-            <>
-              <p role="alert" className="mt-3 text-sm text-muted">
-                {error}
-              </p>
-              <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <button
-                  className={secondaryClass}
-                  onClick={() => setAttempt((value) => value + 1)}
-                >
-                  Try again
-                </button>
-                <button
-                  className={secondaryClass}
-                  onClick={() => router.replace(`/${category}/login`)}
-                >
-                  Go to sign in
-                </button>
-              </div>
-            </>
-          )}
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              className={secondaryClass}
+              onClick={() => {
+                setError("");
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Try again
+            </button>
+            <button
+              className={secondaryClass}
+              onClick={() => router.replace(`/${category}/login`)}
+            >
+              Go to sign in
+            </button>
+          </div>
         </div>
       </main>
     );
+  }
   return (
     <Context.Provider
       value={{ account, category, school, logout, reloadAccount }}

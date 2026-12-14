@@ -61,10 +61,21 @@ export async function api<T>(
       credentials: "include",
       cache: "no-store",
     });
-  const response = await send();
-  const json = await response.json().catch(() => ({
+  const readResponse = (response: Response) => response.json().catch(() => ({
     message: "The server could not be reached. Please try again.",
   }));
+  let response = await send();
+  let json = await readResponse(response);
+  if (
+    path.startsWith("/api/admin/") &&
+    response.status === 403 &&
+    json.code === "INVALID_CSRF_TOKEN"
+  ) {
+    const { token } = await api<{ token: string }>("/api/auth/admin/csrf");
+    headers.set("X-CSRF-Token", token);
+    response = await send();
+    json = await readResponse(response);
+  }
   if (!response.ok)
     throw new ApiError(
       json.message ?? "Unable to complete your request",

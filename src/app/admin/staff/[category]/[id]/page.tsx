@@ -3,33 +3,25 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Send, ShieldCheck } from "lucide-react";
 import { usePortal } from "@/components/portal-context";
+import { StaffAccountSkeleton } from "@/components/portal-pages/skeletons";
 import {
   api,
   buttonClass,
   inputClass,
   secondaryClass,
   roleLabel,
-  type Account,
 } from "@/lib/api";
-type Detail = {
-  account: Account;
-  history: {
-    _id: string;
-    status: string;
-    previousStatus?: string;
-    reason: string;
-    createdAt: string;
-  }[];
-  delivery: { status: string; error?: string; createdAt: string } | null;
-};
-export default function StaffDetail({
+import StaffAvatar from "../../staff-avatar";
+import type { StaffDetail } from "../../staff-detail";
+
+export default function StaffDetailPage({
   params,
 }: {
   params: Promise<{ category: string; id: string }>;
 }) {
   const { category, id } = use(params);
   const portal = usePortal();
-  const [detail, setDetail] = useState<Detail | null>(null);
+  const [detail, setDetail] = useState<StaffDetail | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,7 +32,7 @@ export default function StaffDetail({
   useEffect(() => {
     if (!permitted) return;
     let active = true;
-    api<Detail>(base)
+    api<StaffDetail>(base)
       .then((value) => {
         if (active) setDetail(value);
       })
@@ -112,7 +104,13 @@ export default function StaffDetail({
           className="my-5 rounded-lg bg-red-50 p-4 text-sm text-red-800"
         >
           {error}{" "}
-          <button onClick={() => setReload((v) => v + 1)} className="underline">
+          <button
+            onClick={() => {
+              setError("");
+              setReload((v) => v + 1);
+            }}
+            className="underline"
+          >
             Reload
           </button>
         </p>
@@ -123,16 +121,11 @@ export default function StaffDetail({
         </p>
       )}
       {!detail ? (
-        <p role="status" className="py-12 text-muted">
-          Loading staff account…
-        </p>
+        error ? null : <StaffAccountSkeleton />
       ) : (
         <>
           <div className="mt-7 flex items-center gap-4">
-            <span className="flex size-16 items-center justify-center rounded-xl bg-tint text-xl font-bold text-primary">
-              {detail.account.firstName[0]}
-              {detail.account.lastName[0]}
-            </span>
+            <StaffAvatar account={detail.account} photoUrl={detail.photoUrl} />
             <div>
               <h1 className="text-2xl font-bold">
                 {detail.account.firstName} {detail.account.lastName}
@@ -212,6 +205,9 @@ export default function StaffDetail({
                   disabled={detail.account.status === "expelled"}
                   className={`mt-2 ${inputClass}`}
                 >
+                  {detail.account.status === "resigned" && (
+                    <option value="resigned">Resigned</option>
+                  )}
                   {["pending", "active", "suspended", "expelled"].map(
                     (status) => (
                       <option

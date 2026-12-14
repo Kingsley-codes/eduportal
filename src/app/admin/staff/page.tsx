@@ -1,8 +1,7 @@
 ﻿"use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import Dialog from "@/components/dialog";
-import { Plus, Search, ArrowUpRight, Users, X } from "lucide-react";
+import { Plus, Search, Users, X } from "lucide-react";
 import {
   accountIdFields,
   api,
@@ -13,15 +12,76 @@ import {
   type Account,
 } from "@/lib/api";
 import { usePortal } from "@/components/portal-context";
+import Skeleton from "@/components/skeleton";
+import { StaffRowsSkeleton } from "@/components/portal-pages/skeletons";
+import StaffDetailsDialog from "./staff-details-dialog";
+import type { StaffCategory } from "./staff-detail";
+
 type Directory = {
   items: Account[];
   total: number;
   page: number;
   pageSize: number;
 };
+
+const statusActions = [
+  { label: "Activate", status: "active" },
+  { label: "Suspend", status: "suspended" },
+  { label: "Expel", status: "expelled" },
+] as const;
+
+function StaffActions({
+  person,
+  onView,
+}: {
+  person: Account;
+  onView: () => void;
+}) {
+  const [preview, setPreview] = useState("");
+  return (
+    <div
+      role="group"
+      aria-label={`Actions for ${person.firstName} ${person.lastName}`}
+    >
+      <div className="grid min-w-44 grid-cols-2 gap-1">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          className="whitespace-nowrap rounded-md px-2 py-2 text-left text-xs font-semibold text-primary hover:bg-tint"
+          onClick={onView}
+        >
+          View details
+        </button>
+        {statusActions.map(({ label, status }) => (
+          <button
+            key={status}
+            type="button"
+            disabled={
+              person.status === status ||
+              person.status === "expelled" ||
+              (person.status === "pending" && status === "active")
+            }
+            className="rounded-md px-2 py-2 text-left text-xs font-medium enabled:hover:bg-tint disabled:cursor-not-allowed disabled:text-muted disabled:opacity-60"
+            onClick={() =>
+              setPreview(`${label} is coming soon to the staff directory.`)
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {preview && (
+        <p role="status" className="mt-2 max-w-48 px-2 text-xs text-muted">
+          {preview}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function Staff() {
   const { category: portal, account } = usePortal();
-  const [category, setCategory] = useState<"teacher" | "admin">("teacher");
+  const [category, setCategory] = useState<StaffCategory>("teacher");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -30,6 +90,8 @@ export default function Staff() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [invite, setInvite] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+  const [selectedStaff, setSelectedStaff] = useState<Account | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const permitted = portal === "admin" && account.role === "superadmin";
@@ -52,7 +114,7 @@ export default function Staff() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError("");
+    setInviteError("");
     const form = new FormData(event.currentTarget);
     try {
       await api("/api/admin/staff", {
@@ -67,11 +129,13 @@ export default function Staff() {
       });
       setInvite(false);
       setNotice(
-        "Staff account created. Invitation queued for Gmail delivery. Open the account to check delivery status.",
+        "Staff account created. Invitation queued for Gmail delivery. View details to check delivery status.",
       );
+      setData(null);
+      setError("");
       setReload((v) => v + 1);
     } catch (e) {
-      setError((e as Error).message);
+      setInviteError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -86,21 +150,15 @@ export default function Staff() {
     <>
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[.18em] text-primary">
-            People / Staff
-          </p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight">
-            The people behind your school.
-          </h1>
+          <h1 className="text-3xl font-bold tracking-tight">Staff directory</h1>
           <p className="mt-3 text-sm text-muted">
-            Invite your team, manage access and keep every account in good
-            order.
+            Invite teachers and administrators and review their account access.
           </p>
         </div>
         <button
           className={buttonClass}
           onClick={() => {
-            setError("");
+            setInviteError("");
             setInvite(true);
           }}
         >
@@ -124,7 +182,10 @@ export default function Staff() {
           {error}{" "}
           <button
             className="ml-2 underline"
-            onClick={() => setReload((v) => v + 1)}
+            onClick={() => {
+              setError("");
+              setReload((v) => v + 1);
+            }}
           >
             Retry
           </button>
@@ -141,6 +202,7 @@ export default function Staff() {
             role="tab"
             aria-selected={category === value}
             onClick={() => {
+              if (category === value) return;
               setData(null);
               setError("");
               setCategory(value);
@@ -157,6 +219,7 @@ export default function Staff() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (query === search && page === 1) return;
               setData(null);
               setError("");
               setSearch(query);
@@ -190,19 +253,21 @@ export default function Staff() {
               }}
             >
               <option value="">All statuses</option>
-              {["active", "pending", "suspended", "expelled"].map((s) => (
-                <option key={s} value={s}>
-                  {s[0].toUpperCase() + s.slice(1)}
-                </option>
-              ))}
+              {["active", "pending", "suspended", "expelled", "resigned"].map(
+                (s) => (
+                  <option key={s} value={s}>
+                    {s[0].toUpperCase() + s.slice(1)}
+                  </option>
+                ),
+              )}
             </select>
           </label>
         </div>
-        {!data ? (
-          <p role="status" className="p-10 text-center text-sm text-muted">
-            {error ? "Directory unavailable." : "Loading staff directory…"}
+        {!data && error ? (
+          <p className="p-10 text-center text-sm text-muted">
+            Directory unavailable.
           </p>
-        ) : data.items.length === 0 ? (
+        ) : data?.items.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <Users size={30} className="mx-auto mb-5 text-primary" />
             <h2 className="font-semibold">
@@ -218,6 +283,11 @@ export default function Staff() {
           </div>
         ) : (
           <div className="overflow-x-auto">
+            {!data && (
+              <p role="status" className="sr-only">
+                Loading staff directory
+              </p>
+            )}
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-background text-xs text-muted">
                 <tr>
@@ -225,55 +295,61 @@ export default function Staff() {
                   <th className="px-5 py-4 font-medium">Staff ID</th>
                   <th className="px-5 py-4 font-medium">Role</th>
                   <th className="px-5 py-4 font-medium">Status</th>
-                  <th className="px-5 py-4 font-medium">
-                    <span className="sr-only">Details</span>
+                  <th scope="col" className="px-5 py-4 font-medium">
+                    Actions
                   </th>
                 </tr>
               </thead>
-              <tbody>
-                {data.items.map((person) => (
-                  <tr
-                    key={person._id}
-                    className="border-b border-border last:border-0 hover:bg-background"
-                  >
-                    <td className="px-5 py-5">
-                      <Link
-                        href={`/admin/staff/${category}/${person._id}`}
-                        className="font-semibold hover:text-primary"
-                      >
-                        {person.firstName} {person.lastName}
-                      </Link>
-                      <p className="mt-1 text-xs text-muted">{person.email}</p>
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-5 font-mono text-xs">
-                      {person[accountIdFields[category]] ?? "Pending assignment"}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-5 text-muted">
-                      {roleLabel(person.role)}
-                    </td>
-                    <td className="px-5 py-5">
-                      <span
-                        className={`inline-flex rounded-md px-2.5 py-1 text-xs font-medium capitalize ${person.status === "active" ? "bg-emerald-50 text-emerald-800" : person.status === "pending" ? "bg-amber-50 text-amber-900" : "bg-tint text-primary"}`}
-                      >
-                        {person.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-5">
-                      <Link
-                        href={`/admin/staff/${category}/${person._id}`}
-                        aria-label={`View ${person.firstName} ${person.lastName}`}
-                        className="inline-flex p-3 text-primary"
-                      >
-                        <ArrowUpRight size={18} />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
+              {!data ? (
+                <StaffRowsSkeleton />
+              ) : (
+                <tbody>
+                  {data.items.map((person) => (
+                    <tr
+                      key={person._id}
+                      className="border-b border-border last:border-0 hover:bg-background"
+                    >
+                      <td className="px-5 py-5">
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          onClick={() => setSelectedStaff(person)}
+                          className="text-left font-semibold hover:text-primary"
+                        >
+                          {person.firstName} {person.lastName}
+                        </button>
+                        <p className="mt-1 text-xs text-muted">
+                          {person.email}
+                        </p>
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-5 font-mono text-xs">
+                        {person[accountIdFields[category]] ??
+                          "Pending assignment"}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-5 text-muted">
+                        {roleLabel(person.role)}
+                      </td>
+                      <td className="px-5 py-5">
+                        <span
+                          className={`inline-flex rounded-md px-2.5 py-1 text-xs font-medium capitalize ${person.status === "active" ? "bg-emerald-50 text-emerald-800" : person.status === "pending" ? "bg-amber-50 text-amber-900" : "bg-tint text-primary"}`}
+                        >
+                          {person.status}
+                        </span>
+                      </td>
+                      <td className="px-5 py-5">
+                        <StaffActions
+                          person={person}
+                          onView={() => setSelectedStaff(person)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              )}
             </table>
           </div>
         )}
-        {data && (
+        {data ? (
           <div className="flex items-center justify-between gap-3 border-t border-border p-5 text-xs text-muted">
             <span>
               {data.total} staff {data.total === 1 ? "member" : "members"}
@@ -282,36 +358,55 @@ export default function Staff() {
               <button
                 disabled={page === 1}
                 className={secondaryClass}
-                onClick={() => setPage((p) => p - 1)}
+                onClick={() => {
+                  setData(null);
+                  setPage((p) => p - 1);
+                }}
               >
                 Previous
               </button>
               <span>
-                {page} / {Math.max(1, Math.ceil(data.total / 20))}
+                {page} / {Math.max(1, Math.ceil(data.total / data.pageSize))}
               </span>
               <button
-                disabled={page * 20 >= data.total}
+                disabled={page * data.pageSize >= data.total}
                 className={secondaryClass}
-                onClick={() => setPage((p) => p + 1)}
+                onClick={() => {
+                  setData(null);
+                  setPage((p) => p + 1);
+                }}
               >
                 Next
               </button>
             </div>
           </div>
+        ) : (
+          !error && (
+            <div
+              aria-hidden="true"
+              className="flex items-center justify-between gap-3 border-t border-border p-5"
+            >
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-11 w-44 max-w-[55%] rounded-lg" />
+            </div>
+          )
         )}
       </div>
+      {selectedStaff && (
+        <StaffDetailsDialog
+          key={`${category}/${selectedStaff._id}`}
+          person={selectedStaff}
+          category={category}
+          onClose={() => setSelectedStaff(null)}
+        />
+      )}
       {invite && (
         <Dialog label="Invite staff member" onClose={() => setInvite(false)}>
           <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs uppercase tracking-widest text-primary">
-                Grow your team
-              </p>
-              <h2 id="invite-heading" className="mt-2 text-xl font-bold">
-                Invite a{" "}
-                {category === "teacher" ? "teacher" : "school administrator"}
-              </h2>
-            </div>
+            <h2 className="text-xl font-bold">
+              Invite a{" "}
+              {category === "teacher" ? "teacher" : "school administrator"}
+            </h2>
             <button
               onClick={() => setInvite(false)}
               aria-label="Close invitation form"
@@ -372,9 +467,9 @@ export default function Staff() {
                 </select>
               </label>
             )}
-            {error && (
+            {inviteError && (
               <p role="alert" className="text-sm text-red-700">
-                {error}
+                {inviteError}
               </p>
             )}
             <div className="flex justify-end gap-3 border-t border-border pt-5">

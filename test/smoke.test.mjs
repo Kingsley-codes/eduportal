@@ -74,8 +74,23 @@ test("protected staff route initially exposes no private staff content", async (
   const response = await fetch(base + "/admin/staff");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.ok(html.includes("Opening your school workspace"));
+  assert.ok(html.includes('aria-label="Loading staff directory"'));
   assert.ok(!html.includes('name="firstName"'));
+});
+test("protected pages render skeletons for their own content", async () => {
+  const pages = [
+    ...["admin", "teacher", "parent", "student"].flatMap((portal) => [
+      [`/${portal}/dashboard`, "Loading dashboard"],
+      [`/${portal}/profile`, "Loading profile"],
+    ]),
+    ["/admin/recovery", "Loading account recovery"],
+    ["/admin/staff/teacher/example", "Loading staff account"],
+  ];
+  for (const [path, label] of pages) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 200, path);
+    assert.ok((await response.text()).includes(`aria-label="${label}"`), path);
+  }
 });
 test("secure account setup renders without embedding an account token", async () => {
   const response = await fetch(base + "/account/setup");

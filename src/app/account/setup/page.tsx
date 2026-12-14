@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSchool } from "@/lib/use-school";
+import Skeleton, { FieldSkeleton } from "@/components/skeleton";
 import { ArrowLeft, CheckCircle2, Upload } from "lucide-react";
 import { api, inputClass, buttonClass, secondaryClass } from "@/lib/api";
 type LinkInfo = {
@@ -179,9 +180,15 @@ export default function Setup() {
               </form>
             )}
             {!info && !error && (
-              <p role="status" className="py-5 text-sm text-muted">
-                Checking your secure link…
-              </p>
+              <div
+                role="status"
+                aria-label="Checking your secure link"
+                className="space-y-5"
+              >
+                <FieldSkeleton />
+                <FieldSkeleton />
+                <Skeleton className="h-11 w-full rounded-lg" />
+              </div>
             )}
             <Link href="/" className={`mt-6 ${secondaryClass}`}>
               <ArrowLeft size={15} /> School homepage
