@@ -4,6 +4,10 @@ import { useState, type FormEvent } from "react";
 import Dialog from "@/components/dialog";
 import { Field as FormField } from "@/components/form-field";
 import {
+  EmergencyContactFields,
+  studentContactData,
+} from "@/components/operations/application-fields";
+import {
   Feedback,
   Select,
   useResource,
@@ -82,15 +86,9 @@ export default function Invitation({
       return;
     }
     const form = new FormData(event.currentTarget);
-    const values = Object.fromEntries(form);
-    const {
-      guardianName,
-      guardianPhone,
-      guardianAddress,
-      guardianRelationship,
-      guardianEmail,
-      ...person
-    } = values;
+    const person = Object.fromEntries(
+      ["firstName", "lastName", "email", "phone"].map((name) => [name, form.get(name)]),
+    );
     setBusy(true);
     try {
       await api(`/api/admin/${category}s`, {
@@ -99,13 +97,10 @@ export default function Invitation({
           ...person,
           ...(category === "student"
             ? {
-                contact: {
-                  name: guardianName,
-                  phone: guardianPhone,
-                  address: guardianAddress,
-                  relationship: guardianRelationship,
-                  email: guardianEmail,
-                },
+                levelId: form.get("levelId"),
+                dateOfBirth: form.get("dateOfBirth"),
+                address: form.get("address"),
+                ...studentContactData(form),
               }
             : { children: children.map((child) => child._id) }),
         }),
@@ -177,23 +172,9 @@ export default function Invitation({
                 label="Student residential address"
                 maxLength={300}
               />
-              <fieldset className="grid gap-4 border-t border-border pt-4 sm:col-span-2 sm:grid-cols-2">
-                <legend className="pr-3 font-semibold">Guardian contact</legend>
-                <Field name="guardianName" label="Full name" />
-                <Field
-                  name="guardianRelationship"
-                  label="Relationship to student"
-                />
-                <Field name="guardianPhone" label="Phone number" type="tel" />
-                <Field name="guardianAddress" label="Address" maxLength={300} />
-                <Field
-                  name="guardianEmail"
-                  label="Email"
-                  type="email"
-                  optional
-                  maxLength={254}
-                />
-              </fieldset>
+              <div className="sm:col-span-2">
+                <EmergencyContactFields address />
+              </div>
             </>
           )}
         </form>

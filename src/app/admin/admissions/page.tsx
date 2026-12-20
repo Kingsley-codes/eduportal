@@ -6,10 +6,10 @@ import StaffStatus from "@/app/admin/staff/staff-status";
 import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import {
   applicationData,
-  ContactFields,
+  ContactDetails,
+  EmergencyContactFields,
   PersonalFields,
   type Application,
-  type Contact,
 } from "@/components/operations/application-fields";
 import {
   Feedback,
@@ -28,26 +28,6 @@ import {
   type Page,
 } from "@/components/operations/shared";
 import { usePortal } from "@/components/portal-context";
-
-function ContactDetails({
-  title,
-  contact,
-}: {
-  title: string;
-  contact: Contact;
-}) {
-  return (
-    <div className="rounded-lg border border-border p-3 text-sm">
-      <h3 className="font-semibold">{title}</h3>
-      <p>
-        {contact.name} · {contact.relationship}
-      </p>
-      <p>{contact.phone}</p>
-      {contact.email && <p>{contact.email}</p>}
-      {contact.address && <p>{contact.address}</p>}
-    </div>
-  );
-}
 
 function ReviewForm({
   item,
@@ -68,7 +48,6 @@ function ReviewForm({
     armId: "",
     departmentId: item.departmentId ?? "",
   });
-  const [second, setSecond] = useState(item.guardians.length > 1);
   const action = useAction();
   const endpoint = `/api/admin/admissions/${item._id}`;
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -77,7 +56,7 @@ function ReviewForm({
     void action.run(async () => {
       if (mode === "edit") {
         await send(endpoint, "PATCH", {
-          ...applicationData(form, second),
+          ...applicationData(form),
           levelId: placement.levelId,
           departmentId: placement.departmentId || null,
           version: item.version,
@@ -182,19 +161,19 @@ function ReviewForm({
               className="size-32 rounded-lg border border-border object-cover"
             />
           )}
-          <div className={formGrid}>
-            {item.guardians.map((contact, index) => (
-              <ContactDetails
-                key={index}
-                title={`Guardian ${index + 1}`}
-                contact={contact}
-              />
-            ))}
-            <ContactDetails
-              title="Emergency contact"
-              contact={item.emergency}
-            />
-          </div>
+          {(item.contact || item.secondContact) && (
+            <div className={formGrid}>
+              {item.contact && (
+                <ContactDetails title="Emergency contact" contact={item.contact} />
+              )}
+              {item.secondContact && (
+                <ContactDetails
+                  title="Second emergency contact"
+                  contact={item.secondContact}
+                />
+              )}
+            </div>
+          )}
         </>
       ) : (
         <form
@@ -213,32 +192,10 @@ function ReviewForm({
                   includeArm={false}
                 />
               </div>
-              <ContactFields
-                title="First guardian"
-                prefix="guardian"
-                contact={item.guardians[0]}
+              <EmergencyContactFields
+                contact={item.contact}
+                secondContact={item.secondContact}
                 address
-              />
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={second}
-                  onChange={(event) => setSecond(event.target.checked)}
-                />{" "}
-                Include a second guardian
-              </label>
-              {second && (
-                <ContactFields
-                  title="Second guardian"
-                  prefix="second"
-                  contact={item.guardians[1]}
-                  address
-                />
-              )}
-              <ContactFields
-                title="Emergency contact"
-                prefix="emergency"
-                contact={item.emergency}
               />
             </>
           )}

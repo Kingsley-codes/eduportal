@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Field, formGrid } from "./shared";
 import { inputClass } from "@/lib/api";
 
@@ -20,8 +21,8 @@ export type Application = {
   previousSchool?: string;
   dateOfBirth?: string;
   gender?: string;
-  guardians: Contact[];
-  emergency: Contact;
+  contact?: Contact;
+  secondContact?: Contact;
   levelId: string;
   departmentId?: string;
   version: number;
@@ -101,7 +102,29 @@ export function PersonalFields({
   );
 }
 
-export function ContactFields({
+const relationships = ["father", "mother", "sibling", "guardian"];
+
+export function ContactDetails({
+  title,
+  contact,
+}: {
+  title: string;
+  contact: Contact;
+}) {
+  return (
+    <div className="rounded-lg border border-border p-3 text-sm">
+      <h3 className="font-semibold">{title}</h3>
+      <p>
+        {contact.name} · <span className="capitalize">{contact.relationship}</span>
+      </p>
+      <p>{contact.phone}</p>
+      {contact.email && <p>{contact.email}</p>}
+      {contact.address && <p>{contact.address}</p>}
+    </div>
+  );
+}
+
+function ContactFields({
   title,
   prefix,
   contact,
@@ -114,6 +137,7 @@ export function ContactFields({
   address?: boolean;
   required?: boolean;
 }) {
+  const relationship = contact?.relationship.trim().toLowerCase() ?? "";
   return (
     <fieldset className={`rounded-lg border border-border p-4 ${formGrid}`}>
       <legend className="px-2 font-semibold">{title}</legend>
@@ -124,13 +148,24 @@ export function ContactFields({
         maxLength={100}
         required={required}
       />
-      <Field
-        label="Relationship"
-        name={`${prefix}-relationship`}
-        defaultValue={contact?.relationship}
-        maxLength={100}
-        required={required}
-      />
+      <label className="grid gap-2 text-sm font-medium">
+        Relationship to student
+        <select
+          className={inputClass}
+          name={`${prefix}-relationship`}
+          defaultValue={relationships.includes(relationship) ? relationship : ""}
+          required={required}
+        >
+          <option value="" disabled>
+            Select a relationship
+          </option>
+          {relationships.map((relationship) => (
+            <option key={relationship} value={relationship}>
+              {relationship[0].toUpperCase() + relationship.slice(1)}
+            </option>
+          ))}
+        </select>
+      </label>
       <Field
         label="Phone"
         name={`${prefix}-phone`}
@@ -147,29 +182,79 @@ export function ContactFields({
       />
       {address && (
         <Field
-          label="Address"
+          label="Address (optional)"
           name={`${prefix}-address`}
           defaultValue={contact?.address}
           maxLength={300}
-          required={required}
         />
       )}
     </fieldset>
   );
 }
 
-export function applicationData(form: FormData, second: boolean) {
-  function contact(prefix: string, address: boolean) {
+export function EmergencyContactFields({
+  contact,
+  secondContact,
+  address,
+  required = true,
+}: {
+  contact?: Contact;
+  secondContact?: Contact;
+  address?: boolean;
+  required?: boolean;
+}) {
+  const [includeSecond, setIncludeSecond] = useState(Boolean(secondContact));
+
+  return (
+    <div className="space-y-4">
+      <ContactFields
+        title="Primary emergency contact"
+        prefix="contact"
+        contact={contact}
+        address={address}
+        required={required}
+      />
+      <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          className="size-4 accent-primary"
+          checked={includeSecond}
+          onChange={(event) => setIncludeSecond(event.target.checked)}
+        />
+        Add a second emergency contact
+      </label>
+      {includeSecond && (
+        <ContactFields
+          title="Second emergency contact"
+          prefix="second-contact"
+          contact={secondContact}
+          address={address}
+          required={required}
+        />
+      )}
+    </div>
+  );
+}
+
+export function studentContactData(form: FormData) {
+  function contact(prefix: string) {
     return Object.fromEntries(
-      [
-        "name",
-        "relationship",
-        "phone",
-        "email",
-        ...(address ? ["address"] : []),
-      ].map((key) => [key, form.get(`${prefix}-${key}`)]),
+      ["name", "relationship", "phone", "email", "address"].map((key) => [
+        key,
+        form.get(`${prefix}-${key}`),
+      ]),
     );
   }
+
+  return {
+    contact: contact("contact"),
+    ...(form.has("second-contact-name")
+      ? { secondContact: contact("second-contact") }
+      : {}),
+  };
+}
+
+export function applicationData(form: FormData) {
   return {
     ...Object.fromEntries(
       [
@@ -182,10 +267,6 @@ export function applicationData(form: FormData, second: boolean) {
         "previousSchool",
       ].map((key) => [key, form.get(key)]),
     ),
-    guardians: [
-      contact("guardian", true),
-      ...(second ? [contact("second", true)] : []),
-    ],
-    emergency: contact("emergency", false),
+    ...studentContactData(form),
   };
 }

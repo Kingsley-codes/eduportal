@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import {
   applicationData,
-  ContactFields,
+  EmergencyContactFields,
   PersonalFields,
 } from "@/components/operations/application-fields";
 import {
@@ -24,7 +24,7 @@ import { useSchool } from "@/lib/use-school";
 const steps = [
   "Personal details",
   "Class selection",
-  "Guardian and emergency contacts",
+  "Emergency contacts",
   "Review application",
 ];
 
@@ -35,7 +35,6 @@ export default function StudentRegistration() {
   >("/api/student/registration-options");
   const action = useAction();
   const [step, setStep] = useState(0);
-  const [second, setSecond] = useState(false);
   const [placement, setPlacement] = useState({
     levelId: "",
     armId: "",
@@ -47,8 +46,8 @@ export default function StudentRegistration() {
     name: "",
     email: "",
     address: "",
-    guardian: "",
-    emergency: "",
+    contact: "",
+    secondContact: "",
   });
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -65,15 +64,15 @@ export default function StudentRegistration() {
           name: `${data.get("firstName")} ${data.get("lastName")}`,
           email: String(data.get("email")),
           address: String(data.get("address")),
-          guardian: String(data.get("guardian-name")),
-          emergency: String(data.get("emergency-name")),
+          contact: String(data.get("contact-name")),
+          secondContact: String(data.get("second-contact-name") ?? ""),
         });
       setStep(step + 1);
       return;
     }
     void action.run(async () => {
       const body = JSON.stringify({
-        ...applicationData(data, second),
+        ...applicationData(data),
         levelId: placement.levelId,
         departmentId: placement.departmentId || null,
         email: data.get("email"),
@@ -176,36 +175,7 @@ export default function StudentRegistration() {
             )}
           </div>
           <div hidden={step !== 2}>
-            <div className="space-y-4">
-              <ContactFields
-                title="First guardian"
-                prefix="guardian"
-                address
-                required={step === 2}
-              />
-              <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={second}
-                  onChange={(event) => setSecond(event.target.checked)}
-                />{" "}
-                Add a second guardian
-              </label>
-              {second && (
-                <ContactFields
-                  title="Second guardian"
-                  prefix="second"
-                  address
-                  required={step === 2}
-                />
-              )}
-              <ContactFields
-                title="Emergency contact"
-                prefix="emergency"
-                required={step === 2}
-              />
-            </div>
+            <EmergencyContactFields required={step === 2} />
           </div>
           {step === 3 && (
             <>
@@ -226,8 +196,10 @@ export default function StudentRegistration() {
                       (department) => department._id === placement.departmentId,
                     )?.name ?? "—",
                   ],
-                  ["Guardian", summary.guardian],
-                  ["Emergency contact", summary.emergency],
+                  ["Emergency contact", summary.contact],
+                  ...(summary.secondContact
+                    ? [["Second emergency contact", summary.secondContact]]
+                    : []),
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-muted">{label}</dt>

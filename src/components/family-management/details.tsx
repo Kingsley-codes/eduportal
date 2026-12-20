@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Dialog from "@/components/dialog";
+import { ContactDetails } from "@/components/operations/application-fields";
 import {
   accountIdFields,
   api,
@@ -175,21 +176,23 @@ export default function FamilyDetails({
                 <p>Date of birth · {account.dateOfBirth.slice(0, 10)}</p>
               )}
               {account.address && <p>Address · {account.address}</p>}
-              {account.contact && (
-                <div className="mt-3 space-y-1 border-t border-border pt-3">
-                  <p className="font-medium">Guardian contact</p>
-                  <p>
-                    {account.contact.name} ({account.contact.relationship}) ·{" "}
-                    {account.contact.phone}
-                  </p>
-                  <p>{account.contact.address}</p>
-                  {account.contact.email && <p>{account.contact.email}</p>}
-                </div>
-              )}
               {category === "parent" && !account.phone && (
                 <p className="text-muted">No phone number provided.</p>
               )}
             </section>
+            {(account.contact || account.secondContact) && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {account.contact && (
+                  <ContactDetails title="Emergency contact" contact={account.contact} />
+                )}
+                {account.secondContact && (
+                  <ContactDetails
+                    title="Second emergency contact"
+                    contact={account.secondContact}
+                  />
+                )}
+              </div>
+            )}
             {category === "parent" && (
               <section className="space-y-3">
                 <h3 className="font-semibold">Child links</h3>

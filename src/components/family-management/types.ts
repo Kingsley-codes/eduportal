@@ -1,4 +1,5 @@
 import type { Account } from "@/lib/api";
+import type { Contact } from "@/components/operations/application-fields";
 
 export type FamilyCategory = "student" | "parent";
 export type FamilyAccount = Account & {
@@ -6,13 +7,8 @@ export type FamilyAccount = Account & {
   department?: string;
   address?: string;
   dateOfBirth?: string;
-  contact?: {
-    name: string;
-    relationship: string;
-    phone: string;
-    address: string;
-    email?: string;
-  };
+  contact?: Contact;
+  secondContact?: Contact;
   pendingCount?: number;
 };
 export type Directory = {

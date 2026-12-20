@@ -93,7 +93,21 @@ test("student admission and application status pages are public and reachable", 
   ]) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
-    assert.ok((await response.text()).includes(title), path);
+    const html = await response.text();
+    assert.ok(html.includes(title), path);
+    if (path === "/student/register") {
+      assert.ok(html.includes('name="contact-name"'));
+      assert.ok(html.includes('name="contact-phone"'));
+      assert.ok(html.includes("Add a second emergency contact"));
+      const relationship = html.match(/<select[^>]+name="contact-relationship"[^>]*>(.*?)<\/select>/s);
+      assert.ok(relationship);
+      assert.deepEqual(
+        [...relationship[1].matchAll(/<option value="([^"]+)"/g)].map((option) => option[1]),
+        ["father", "mother", "sibling", "guardian"],
+      );
+      assert.ok(!html.includes('name="guardian-name"'));
+      assert.ok(!html.includes('name="second-contact-name"'));
+    }
   }
   const login = await fetch(base + "/student/login");
   const html = await login.text();
