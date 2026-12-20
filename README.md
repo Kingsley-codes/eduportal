@@ -1,6 +1,6 @@
 # EduPortal web
 
-Next.js App Router frontend for the sibling `../eduportal-backend` API. Implementation covers the public school homepage, category login, protected workspaces, staff administration, recovery and account setup through milestone 04.
+Next.js App Router frontend for the sibling `../eduportal-backend` API. Implementation covers the public school homepage, category login, protected workspaces, account recovery, account setup, staff and family administration, and parent signup and child linking.
 
 ## Start
 
@@ -17,12 +17,19 @@ Gmail, MongoDB, JWT and Cloudinary secrets belong only in the backend. Existing 
 - `/`: generic school-style EduPortal homepage; teacher/parent/student login links only.
 - `/{teacher|parent|student|admin}/login`: category login; open `/admin/login` directly.
 - `/{portal}/dashboard`, `/{portal}/profile`: guarded account workspaces.
-- `/admin/staff`: Super Admin directory, filters and invitation form.
-- `/admin/staff/{teacher|admin}/{id}`: profile, role/status controls, history and email delivery status.
+- `/admin/staff`: Super Admin directory, filters and invitation form. The staff details modal shows read-only profile information, account status actions, status history and invitation delivery.
+- `/admin/students`, `/admin/parents`: Super Admin and Admissions Admin directories with invitations, status controls and account details. The parent directory also supports reviewing pending child links and selecting pre-approved links at invitation.
+- `/parent/signup`, `/parent/children`: parent signup and optional child linking using student name and admission number. Parents can return later to submit requests and view approved links.
+- `/student/register`, `/student/application`: student admission application and status lookup.
+- `/admin/admissions`: Admissions and Super Admin review, corrections, approval and rejection.
+- `/admin/settings`, `/admin/sessions`: school identity, term calendar, activation, student progression and session rollover. Records Admins can manage sessions and terms.
+- `/admin/academics`, `/teacher/assignments`: academic catalog and class/subject assignments. Teachers can see their own assignments by term.
+- `/admin/audit`: Super Admin audit filters, event table and details.
+- `/admin/fees`, `/admin/fees/assessments`: fee structures, Super Admin review and itemized student assessments. Families can inspect assessed fees in their portal.
 - `/admin/recovery`: administrative password-reset links for all account categories.
 - `/account/setup#TOKEN`: single-use invite/reset links. The fragment is cleared after opening; reopen the email link if you reload this page.
 
-Authorization is enforced by Express. Protected pages first load a real account; they expose no private records without successful API authorization. Academic/admissions/family-link modules are unavailable until later milestones. No demo accounts or fabricated school metrics are shown.
+Authorization is enforced by Express. Protected pages first load a real account. Fee assessments show itemized term charges. Payment collection and financial reconciliation are separate workflows.
 
 Layouts and sidebar components provide navigation; no dashboard-shell component is used. Tailwind classes live with the markup; global CSS contains theme/font/accessibility essentials. Shared components are limited to portal context, sidebar, theme toggle and native dialog. Parents/students have simpler navigation and mobile bottom links. School identity comes from the public API on account/workspace screens; the homepage remains generic as requested.
 

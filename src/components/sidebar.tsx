@@ -13,12 +13,14 @@ import {
 import { roleLabel } from "@/lib/api";
 import { usePortal } from "./portal-context";
 import ThemeToggle from "./theme-toggle";
+import { SchoolLogo } from "./school-brand";
 
 export type SidebarLink = {
   href: string;
   label: string;
   icon: LucideIcon;
   requiredRole?: string;
+  requiredRoles?: readonly string[];
 };
 
 export default function Sidebar({
@@ -35,7 +37,9 @@ export default function Sidebar({
   const [error, setError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const visibleLinks = links.filter(
-    ({ requiredRole }) => !requiredRole || requiredRole === account.role,
+    ({ requiredRole, requiredRoles }) =>
+      (!requiredRole || requiredRole === account.role) &&
+      (!requiredRoles || requiredRoles.includes(account.role ?? "")),
   );
 
   async function signOut() {
@@ -64,7 +68,8 @@ export default function Sidebar({
       <div className="flex w-60 flex-col overflow-y-auto border-r border-border bg-surface">
         <div className="flex min-h-24 items-center justify-between border-b border-border px-6">
           <div>
-            <p className="text-lg font-bold tracking-tight text-primary">
+            <p className="flex items-center gap-2 text-lg font-bold tracking-tight text-primary">
+              <SchoolLogo url={school?.logoUrl} />
               {school?.name ?? "EduPortal"}
             </p>
             <p className="mt-1 text-[11px] uppercase tracking-[.16em] text-muted">

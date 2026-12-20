@@ -77,6 +77,29 @@ test("protected staff route initially exposes no private staff content", async (
   assert.ok(html.includes('aria-label="Loading staff directory"'));
   assert.ok(!html.includes('name="firstName"'));
 });
+test("parent signup is public and links are reachable from parent sign in", async () => {
+  const signup = await fetch(base + "/parent/signup");
+  assert.equal(signup.status, 200);
+  const form = await signup.text();
+  assert.ok(form.includes("Create a parent account"));
+  assert.ok(form.includes('name="confirmation"'));
+  const login = await fetch(base + "/parent/login");
+  assert.ok((await login.text()).includes('href="/parent/signup"'));
+});
+test("student admission and application status pages are public and reachable", async () => {
+  for (const [path, title] of [
+    ["/student/register", "Apply for admission"],
+    ["/student/application", "Check application status"],
+  ]) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 200, path);
+    assert.ok((await response.text()).includes(title), path);
+  }
+  const login = await fetch(base + "/student/login");
+  const html = await login.text();
+  assert.ok(html.includes('href="/student/register"'));
+  assert.ok(html.includes('href="/student/application"'));
+});
 test("protected pages render skeletons for their own content", async () => {
   const pages = [
     ...["admin", "teacher", "parent", "student"].flatMap((portal) => [
@@ -84,12 +107,30 @@ test("protected pages render skeletons for their own content", async () => {
       [`/${portal}/profile`, "Loading profile"],
     ]),
     ["/admin/recovery", "Loading account recovery"],
-    ["/admin/staff/teacher/example", "Loading staff account"],
+    ["/admin/students", "Loading staff directory"],
+    ["/admin/parents", "Loading staff directory"],
+    ["/parent/children", "Loading dashboard"],
+    ["/admin/academics", "Loading dashboard"],
+    ["/admin/admissions", "Loading dashboard"],
+    ["/admin/audit", "Loading dashboard"],
+    ["/admin/fees", "Loading dashboard"],
+    ["/admin/fees/assessments", "Loading dashboard"],
+    ["/admin/sessions", "Loading dashboard"],
+    ["/admin/settings", "Loading dashboard"],
+    ["/teacher/assignments", "Loading dashboard"],
+    ["/student/fees", "Loading dashboard"],
+    ["/parent/fees", "Loading dashboard"],
   ];
   for (const [path, label] of pages) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
     assert.ok((await response.text()).includes(`aria-label="${label}"`), path);
+  }
+});
+test("staff details no longer have a standalone edit route", async () => {
+  for (const category of ["teacher", "admin"]) {
+    const response = await fetch(`${base}/admin/staff/${category}/example`);
+    assert.equal(response.status, 404, category);
   }
 });
 test("secure account setup renders without embedding an account token", async () => {

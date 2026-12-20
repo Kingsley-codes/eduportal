@@ -97,13 +97,8 @@ export function StaffRowsSkeleton() {
           <td className="px-5 py-5">
             <Skeleton className="h-6 w-16" />
           </td>
-          <td className="px-5 py-5">
-            <div className="grid min-w-44 grid-cols-2 gap-2">
-              <Skeleton className="h-6 w-20" />
-              <Skeleton className="h-6 w-14" />
-              <Skeleton className="h-6 w-14" />
-              <Skeleton className="h-6 w-12" />
-            </div>
+          <td className="w-px px-5 py-5">
+            <Skeleton className="mx-auto size-10 rounded-lg" />
           </td>
         </tr>
       ))}
@@ -151,42 +146,6 @@ function AccountHeadingSkeleton() {
       <div className="min-w-0 space-y-2">
         <Skeleton className="h-6 w-44 max-w-full" />
         <Skeleton className="h-4 w-52 max-w-full" />
-      </div>
-    </div>
-  );
-}
-
-export function StaffAccountSkeleton({
-  includeBackLink = false,
-}: {
-  includeBackLink?: boolean;
-}) {
-  return (
-    <div role="status" aria-label="Loading staff account">
-      {includeBackLink && <Skeleton className="h-5 w-28" />}
-      <div className="mt-7">
-        <AccountHeadingSkeleton />
-      </div>
-      <div className="mt-8 grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]">
-        <div className={`space-y-5 ${card}`}>
-          <Skeleton className="h-5 w-32" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FieldSkeleton />
-            <FieldSkeleton />
-          </div>
-          <FieldSkeleton />
-          <FieldSkeleton />
-          <Skeleton className="h-20 w-full rounded-lg" />
-        </div>
-        <div className="space-y-6">
-          {[0, 1].map((section) => (
-            <div key={section} className={`space-y-4 ${card}`}>
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-4 w-3/4" />
-              <Skeleton className="h-4 w-1/2" />
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );

@@ -1,0 +1,100 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { buttonClass, secondaryClass } from "@/lib/api";
+import {
+  Feedback,
+  Field,
+  Heading,
+  panel,
+  send,
+  useAction,
+} from "@/components/operations/shared";
+
+type Status = {
+  status: "pending" | "approved" | "rejected";
+  submittedAt: string;
+  reason?: string;
+  admissionNumber?: string;
+};
+
+export default function StudentApplicationStatus() {
+  const action = useAction();
+  const [result, setResult] = useState<Status>();
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setResult(undefined);
+    void action.run(async () =>
+      setResult(
+        await send<Status>(
+          "/api/student/application/status",
+          "POST",
+          Object.fromEntries(data),
+        ),
+      ),
+    );
+  }
+  return (
+    <main id="main" className="mx-auto max-w-lg space-y-5 p-5 sm:py-12">
+      <Link
+        href="/student/login"
+        className="text-sm font-semibold text-primary hover:underline"
+      >
+        Back to student sign in
+      </Link>
+      <Heading title="Check application status">
+        Use the email and password from your admission application.
+      </Heading>
+      <form className={`${panel} space-y-4`} onSubmit={submit}>
+        <Field
+          label="Email address"
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+        />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
+        <button disabled={action.busy} className={buttonClass}>
+          {action.busy ? "Checking…" : "Check status"}
+        </button>
+        <Feedback error={action.error} />
+      </form>
+      {result && (
+        <section className={`${panel} space-y-3`} aria-live="polite">
+          <h2 className="text-lg font-semibold">
+            {result.status === "pending"
+              ? "Awaiting review"
+              : result.status === "approved"
+                ? "Admission approved"
+                : "Application rejected"}
+          </h2>
+          <p className="text-sm text-muted">
+            Submitted {result.submittedAt.slice(0, 10)}
+          </p>
+          {result.reason && <p className="text-sm">{result.reason}</p>}
+          {result.admissionNumber && (
+            <p className="text-sm font-semibold">
+              Admission number · {result.admissionNumber}
+            </p>
+          )}
+          {result.status === "approved" && (
+            <Link href="/student/login" className={buttonClass}>
+              Continue to sign in
+            </Link>
+          )}
+        </section>
+      )}
+      <Link href="/student/register" className={secondaryClass}>
+        Apply for admission
+      </Link>
+    </main>
+  );
+}

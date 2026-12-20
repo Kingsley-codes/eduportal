@@ -26,6 +26,10 @@ export type School = {
   motto: string;
   contactEmail: string | null;
   provisioned: boolean;
+  contactPhone?: string;
+  address?: string;
+  website?: string;
+  logoUrl?: string;
 };
 export class ApiError extends Error {
   constructor(

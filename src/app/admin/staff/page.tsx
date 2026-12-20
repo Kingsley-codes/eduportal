@@ -1,7 +1,7 @@
 ﻿"use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Dialog from "@/components/dialog";
-import { Plus, Search, Users, X } from "lucide-react";
+import { EllipsisVertical, Plus, Search, Users, X } from "lucide-react";
 import {
   accountIdFields,
   api,
@@ -15,7 +15,13 @@ import { usePortal } from "@/components/portal-context";
 import Skeleton from "@/components/skeleton";
 import { StaffRowsSkeleton } from "@/components/portal-pages/skeletons";
 import StaffDetailsDialog from "./staff-details-dialog";
-import type { StaffCategory } from "./staff-detail";
+import {
+  isStatusActionAvailable,
+  statusActions,
+  type StaffCategory,
+  type StaffStatusAction,
+} from "./staff-detail";
+import StaffStatus from "./staff-status";
 
 type Directory = {
   items: Account[];
@@ -24,58 +30,87 @@ type Directory = {
   pageSize: number;
 };
 
-const statusActions = [
-  { label: "Activate", status: "active" },
-  { label: "Suspend", status: "suspended" },
-  { label: "Expel", status: "expelled" },
-] as const;
-
 function StaffActions({
   person,
   onView,
 }: {
   person: Account;
-  onView: () => void;
+  onView: (action?: StaffStatusAction) => void;
 }) {
-  const [preview, setPreview] = useState("");
+  const menuId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const name = `${person.firstName} ${person.lastName}`;
+  const optionClass =
+    "block min-h-9 w-full rounded-md px-3 py-2 text-left text-sm enabled:hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50";
+
+  function placeMenu() {
+    const trigger = triggerRef.current;
+    const menu = menuRef.current;
+    if (!trigger || !menu || CSS.supports("top", "anchor(bottom)")) return;
+
+    const anchor = trigger.getBoundingClientRect();
+    const { clientWidth, clientHeight } = document.documentElement;
+    const openAbove = clientHeight - anchor.bottom < 168 && anchor.top >= 168;
+
+    menu.style.right = `clamp(0.5rem, ${clientWidth - anchor.right}px, calc(100% - 10rem - 0.5rem))`;
+    menu.style.top = openAbove ? "auto" : `${anchor.bottom}px`;
+    menu.style.bottom = openAbove ? `${clientHeight - anchor.top}px` : "auto";
+  }
+
+  function closeMenu() {
+    menuRef.current?.hidePopover();
+    triggerRef.current?.focus();
+  }
+
   return (
-    <div
-      role="group"
-      aria-label={`Actions for ${person.firstName} ${person.lastName}`}
-    >
-      <div className="grid min-w-44 grid-cols-2 gap-1">
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={`Actions for ${name}`}
+        popoverTarget={menuId}
+        onClick={placeMenu}
+        className="inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-tint hover:text-foreground"
+      >
+        <EllipsisVertical size={19} aria-hidden="true" />
+      </button>
+      <div
+        ref={menuRef}
+        id={menuId}
+        popover="auto"
+        role="group"
+        aria-label={`Staff actions for ${name}`}
+        className="staff-actions-popover fixed inset-auto mx-0 my-1 w-40 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-surface p-1 text-foreground shadow-lg"
+      >
         <button
           type="button"
           aria-haspopup="dialog"
-          className="whitespace-nowrap rounded-md px-2 py-2 text-left text-xs font-semibold text-primary hover:bg-tint"
-          onClick={onView}
+          className={`${optionClass} font-semibold text-primary`}
+          onClick={() => {
+            closeMenu();
+            onView();
+          }}
         >
           View details
         </button>
-        {statusActions.map(({ label, status }) => (
+        {statusActions.map((action) => (
           <button
-            key={status}
+            key={action.status}
             type="button"
-            disabled={
-              person.status === status ||
-              person.status === "expelled" ||
-              (person.status === "pending" && status === "active")
-            }
-            className="rounded-md px-2 py-2 text-left text-xs font-medium enabled:hover:bg-tint disabled:cursor-not-allowed disabled:text-muted disabled:opacity-60"
-            onClick={() =>
-              setPreview(`${label} is coming soon to the staff directory.`)
-            }
+            aria-haspopup="dialog"
+            disabled={!isStatusActionAvailable(person.status, action.status)}
+            className={optionClass}
+            onClick={() => {
+              closeMenu();
+              onView(action);
+            }}
           >
-            {label}
+            {action.label}
           </button>
         ))}
       </div>
-      {preview && (
-        <p role="status" className="mt-2 max-w-48 px-2 text-xs text-muted">
-          {preview}
-        </p>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -91,7 +126,10 @@ export default function Staff() {
   const [notice, setNotice] = useState("");
   const [invite, setInvite] = useState(false);
   const [inviteError, setInviteError] = useState("");
-  const [selectedStaff, setSelectedStaff] = useState<Account | null>(null);
+  const [selectedStaff, setSelectedStaff] = useState<{
+    person: Account;
+    action?: StaffStatusAction;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const permitted = portal === "admin" && account.role === "superadmin";
@@ -295,7 +333,10 @@ export default function Staff() {
                   <th className="px-5 py-4 font-medium">Staff ID</th>
                   <th className="px-5 py-4 font-medium">Role</th>
                   <th className="px-5 py-4 font-medium">Status</th>
-                  <th scope="col" className="px-5 py-4 font-medium">
+                  <th
+                    scope="col"
+                    className="w-px px-5 py-4 text-center font-medium"
+                  >
                     Actions
                   </th>
                 </tr>
@@ -313,7 +354,7 @@ export default function Staff() {
                         <button
                           type="button"
                           aria-haspopup="dialog"
-                          onClick={() => setSelectedStaff(person)}
+                          onClick={() => setSelectedStaff({ person })}
                           className="text-left font-semibold hover:text-primary"
                         >
                           {person.firstName} {person.lastName}
@@ -330,16 +371,14 @@ export default function Staff() {
                         {roleLabel(person.role)}
                       </td>
                       <td className="px-5 py-5">
-                        <span
-                          className={`inline-flex rounded-md px-2.5 py-1 text-xs font-medium capitalize ${person.status === "active" ? "bg-emerald-50 text-emerald-800" : person.status === "pending" ? "bg-amber-50 text-amber-900" : "bg-tint text-primary"}`}
-                        >
-                          {person.status}
-                        </span>
+                        <StaffStatus status={person.status} />
                       </td>
-                      <td className="px-5 py-5">
+                      <td className="px-5 py-5 text-center">
                         <StaffActions
                           person={person}
-                          onView={() => setSelectedStaff(person)}
+                          onView={(action) =>
+                            setSelectedStaff({ person, action })
+                          }
                         />
                       </td>
                     </tr>
@@ -394,10 +433,12 @@ export default function Staff() {
       </div>
       {selectedStaff && (
         <StaffDetailsDialog
-          key={`${category}/${selectedStaff._id}`}
-          person={selectedStaff}
+          key={`${category}/${selectedStaff.person._id}`}
+          person={selectedStaff.person}
+          initialAction={selectedStaff.action}
           category={category}
           onClose={() => setSelectedStaff(null)}
+          onStatusChange={() => setReload((value) => value + 1)}
         />
       )}
       {invite && (

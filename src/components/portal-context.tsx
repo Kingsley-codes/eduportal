@@ -15,6 +15,7 @@ type Session = {
   school: School | null;
   logout: () => Promise<void>;
   reloadAccount: () => Promise<void>;
+  reloadSchool: () => Promise<void>;
 };
 const Context = createContext<Session | null>(null);
 export function usePortal() {
@@ -80,6 +81,9 @@ export default function PortalProvider({
   async function reloadAccount() {
     setAccount(await api<Account>(`/api/auth/${category}/me`));
   }
+  async function reloadSchool() {
+    setSchool(await api<School>("/api/school"));
+  }
   if (!account) {
     if (!error) return loading;
     return (
@@ -115,7 +119,7 @@ export default function PortalProvider({
   }
   return (
     <Context.Provider
-      value={{ account, category, school, logout, reloadAccount }}
+      value={{ account, category, school, logout, reloadAccount, reloadSchool }}
     >
       {children}
     </Context.Provider>

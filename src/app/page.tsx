@@ -9,6 +9,7 @@ import {
   MoveUpRight,
 } from "lucide-react";
 import ThemeToggle from "@/components/theme-toggle";
+import { PublicSchoolContact, PublicSchoolName } from "@/components/school-brand";
 export default function Home() {
   return (
     <>
@@ -18,7 +19,7 @@ export default function Home() {
             href="/"
             className="text-2xl font-bold tracking-tight text-primary"
           >
-            EduPortal
+            <PublicSchoolName />
             <span className="ml-3 hidden border-l border-border pl-3 text-xs font-medium tracking-widest text-muted sm:inline">
               SCHOOL COMMUNITY
             </span>
@@ -185,9 +186,9 @@ export default function Home() {
       </main>
       <footer className="border-t border-border bg-surface">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-5 py-7 text-xs text-muted sm:flex-row lg:px-10">
-          <span className="font-semibold text-primary">EduPortal</span>
-          <p>Learning with purpose. Growing with confidence.</p>
-          <span>© {new Date().getFullYear()} EduPortal</span>
+          <span className="font-semibold text-primary"><PublicSchoolName /></span>
+          <PublicSchoolContact />
+          <span>© {new Date().getFullYear()}</span>
         </div>
       </footer>
     </>

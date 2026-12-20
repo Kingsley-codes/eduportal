@@ -1,0 +1,332 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { Plus, Search } from "lucide-react";
+import { usePortal } from "@/components/portal-context";
+import { StaffRowsSkeleton } from "@/components/portal-pages/skeletons";
+import StaffStatus from "@/app/admin/staff/staff-status";
+import {
+  statusActions,
+  type StaffStatusAction,
+} from "@/app/admin/staff/staff-detail";
+import {
+  accountIdFields,
+  api,
+  buttonClass,
+  inputClass,
+  secondaryClass,
+} from "@/lib/api";
+import FamilyDetails from "./details";
+import Invitation from "./invitation";
+import type { Directory, FamilyAccount, FamilyCategory } from "./types";
+
+export default function FamilyDirectory({
+  category,
+}: {
+  category: FamilyCategory;
+}) {
+  const { account } = usePortal();
+  const permitted =
+    account.role === "admissions" || account.role === "superadmin";
+  const parents = category === "parent";
+  const title = parents ? "Parents" : "Students";
+  const [draft, setDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [pending, setPending] = useState(false);
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<Directory>();
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [inviting, setInviting] = useState(false);
+  const [selected, setSelected] = useState<{
+    person: FamilyAccount;
+    action?: StaffStatusAction;
+  }>();
+
+  useEffect(() => {
+    if (!permitted) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({
+      q: search,
+      status,
+      page: String(page),
+      pending: String(pending),
+    });
+    api<Directory>(`/api/admin/${category}s?${query}`, {
+      signal: controller.signal,
+    })
+      .then(setData)
+      .catch((error: Error) => {
+        if (!controller.signal.aborted) setError(error.message);
+      });
+    return () => controller.abort();
+  }, [category, page, pending, permitted, search, status, attempt]);
+
+  function reload() {
+    setError("");
+    setData(undefined);
+    setAttempt((value) => value + 1);
+  }
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSearch(draft.trim());
+    setPage(1);
+    reload();
+  }
+
+  if (!permitted)
+    return (
+      <p role="alert" className="rounded-xl border border-border p-5">
+        This directory is available to Super Admins and Admissions Admins.
+      </p>
+    );
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+          <p className="mt-2 text-sm text-muted">
+            {parents
+              ? "Manage parent accounts and review child link requests."
+              : "Invite students and manage their school accounts."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setInviting(true)}
+          className={buttonClass}
+        >
+          <Plus size={18} /> Invite {category}
+        </button>
+      </header>
+      {notice && (
+        <p
+          role="status"
+          className="rounded-lg border border-border bg-surface p-3 text-sm text-primary"
+        >
+          {notice}
+        </p>
+      )}
+      <section className="overflow-hidden rounded-xl border border-border bg-surface">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
+          <form onSubmit={submitSearch} className="flex min-w-0 flex-1 gap-2">
+            <input
+              aria-label={`Search ${title.toLowerCase()}`}
+              placeholder={
+                parents
+                  ? "Search name, email or parent ID"
+                  : "Search name, admission number or class"
+              }
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              maxLength={201}
+              className={inputClass}
+            />
+            <button className={secondaryClass} aria-label="Search">
+              <Search size={17} />
+            </button>
+          </form>
+          <select
+            aria-label="Filter by account status"
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setPage(1);
+              reload();
+            }}
+            className={`${inputClass} w-auto`}
+          >
+            <option value="">All statuses</option>
+            {["active", "pending", "suspended", "expelled"].map((value) => (
+              <option key={value} value={value}>
+                {value[0].toUpperCase() + value.slice(1)}
+              </option>
+            ))}
+          </select>
+          {parents && (
+            <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={pending}
+                onChange={(event) => {
+                  setPending(event.target.checked);
+                  setPage(1);
+                  reload();
+                }}
+                className="size-4 accent-primary"
+              />
+              Pending child links
+            </label>
+          )}
+        </div>
+        {error && (
+          <p
+            role="alert"
+            className="p-4 text-sm text-red-700 dark:text-red-300"
+          >
+            {error}{" "}
+            <button className="underline" onClick={reload}>
+              Try again
+            </button>
+          </p>
+        )}
+        {!data && !error && (
+          <>
+            <p role="status" className="sr-only">
+              Loading {title.toLowerCase()}
+            </p>
+            <StaffRowsSkeleton />
+          </>
+        )}
+        {data && (
+          <>
+            {data.items.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <caption className="sr-only">{title} directory</caption>
+                  <thead className="bg-tint text-xs text-muted">
+                    <tr>
+                      <th scope="col" className="px-4 py-3">
+                        {parents ? "Parent" : "Student"}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Email
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Status
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {parents ? "Pending links" : "Class"}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {data.items.map((person) => {
+                      const action = statusActions.find(
+                        (option) =>
+                          (person.status === "active" &&
+                            option.status === "suspended") ||
+                          (person.status === "suspended" &&
+                            option.status === "active"),
+                      );
+                      const name = `${person.firstName} ${person.lastName}`;
+                      return (
+                        <tr key={person._id}>
+                          <th scope="row" className="px-4 py-3 text-left">
+                            <span className="block font-semibold">{name}</span>
+                            <span className="block text-xs font-normal text-muted">
+                              {person[accountIdFields[category]] ?? "—"}
+                            </span>
+                          </th>
+                          <td className="px-4 py-3">{person.email}</td>
+                          <td className="px-4 py-3">
+                            <StaffStatus status={person.status} />
+                          </td>
+                          <td className="px-4 py-3">
+                            {parents
+                              ? person.pendingCount || "—"
+                              : (person.class ?? "—")}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3 whitespace-nowrap">
+                              <button
+                                aria-label={`View details for ${name}`}
+                                aria-haspopup="dialog"
+                                onClick={() => setSelected({ person })}
+                                className="min-h-10 font-semibold text-primary hover:underline"
+                              >
+                                View details
+                              </button>
+                              {action && (
+                                <button
+                                  aria-label={`${action.label} ${name}`}
+                                  aria-haspopup="dialog"
+                                  onClick={() =>
+                                    setSelected({ person, action })
+                                  }
+                                  className="min-h-10 font-medium hover:underline"
+                                >
+                                  {action.label}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="p-7 text-center text-sm text-muted">
+                {pending
+                  ? "No parents match the pending-link filter."
+                  : `No ${title.toLowerCase()} found.`}
+              </p>
+            )}
+            <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-4">
+              <p className="text-sm text-muted">
+                {data.total} {data.total === 1 ? category : title.toLowerCase()}
+              </p>
+              {(page > 1 || data.total > data.pageSize) && (
+                <div className="flex items-center gap-2">
+                  <button
+                    disabled={page <= 1}
+                    className={secondaryClass}
+                    onClick={() => {
+                      setPage(page - 1);
+                      reload();
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <span className="px-1 text-sm text-muted">Page {page}</span>
+                  <button
+                    disabled={page * data.pageSize >= data.total}
+                    className={secondaryClass}
+                    onClick={() => {
+                      setPage(page + 1);
+                      reload();
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </footer>
+          </>
+        )}
+      </section>
+      {inviting && (
+        <Invitation
+          category={category}
+          onClose={() => setInviting(false)}
+          onSent={() => {
+            setInviting(false);
+            setNotice(
+              "Invitation queued for Gmail delivery. Open the account details to check delivery.",
+            );
+            setPage(1);
+            reload();
+          }}
+        />
+      )}
+      {selected && (
+        <FamilyDetails
+          category={category}
+          person={selected.person}
+          initialAction={selected.action}
+          onClose={() => setSelected(undefined)}
+          onChange={reload}
+        />
+      )}
+    </div>
+  );
+}

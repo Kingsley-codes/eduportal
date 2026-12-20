@@ -1,11 +1,12 @@
 "use client";
 
-import { LayoutGrid, UserRound } from "lucide-react";
+import { BookOpen, LayoutGrid, UserRound } from "lucide-react";
 import Workspace from "@/components/workspace";
 import type { SidebarLink } from "@/components/sidebar";
 
 const links: SidebarLink[] = [
   { href: "/teacher/dashboard", label: "Overview", icon: LayoutGrid },
+  { href: "/teacher/assignments", label: "My assignments", icon: BookOpen },
   { href: "/teacher/profile", label: "My profile", icon: UserRound },
 ];
 

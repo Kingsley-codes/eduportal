@@ -1,9 +1,9 @@
 ﻿"use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useSchool } from "@/lib/use-school";
 import Skeleton, { FieldSkeleton } from "@/components/skeleton";
-import { ArrowLeft, CheckCircle2, Upload } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Upload } from "lucide-react";
 import { api, inputClass, buttonClass, secondaryClass } from "@/lib/api";
 type LinkInfo = {
   category: string;
@@ -12,6 +12,48 @@ type LinkInfo = {
   photoRequired: boolean;
   hasPhoto: boolean;
 };
+
+function PasswordField({ label, name }: { label: string; name: string }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const fieldName =
+    name === "confirm" ? "password confirmation" : "new password";
+
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium">
+        {label}
+      </label>
+      <div className="relative mt-2">
+        <input
+          id={id}
+          type={visible ? "text" : "password"}
+          name={name}
+          autoComplete="new-password"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          minLength={12}
+          className={`${inputClass} pr-12`}
+        />
+        <button
+          type="button"
+          aria-controls={id}
+          aria-label={`${visible ? "Hide" : "Show"} ${fieldName}`}
+          onClick={() => setVisible((value) => !value)}
+          className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-lg text-muted hover:text-foreground"
+        >
+          {visible ? (
+            <EyeOff size={18} aria-hidden="true" />
+          ) : (
+            <Eye size={18} aria-hidden="true" />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Setup() {
   const school = useSchool();
   const token = useRef("");
@@ -152,28 +194,8 @@ export default function Setup() {
                     </label>
                   </>
                 )}
-                <label className="block text-sm font-medium">
-                  New password
-                  <input
-                    type="password"
-                    name="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={12}
-                    className={`mt-2 ${inputClass}`}
-                  />
-                </label>
-                <label className="block text-sm font-medium">
-                  Confirm password
-                  <input
-                    type="password"
-                    name="confirm"
-                    autoComplete="new-password"
-                    required
-                    minLength={12}
-                    className={`mt-2 ${inputClass}`}
-                  />
-                </label>
+                <PasswordField label="New password" name="password" />
+                <PasswordField label="Confirm password" name="confirm" />
                 <button disabled={busy} className={`${buttonClass} w-full`}>
                   {busy ? "Saving your account…" : "Save password & continue"}
                 </button>

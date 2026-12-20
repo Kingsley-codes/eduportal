@@ -34,6 +34,14 @@ export default function Dashboard() {
           },
         ]
       : []),
+    ...(category === "parent"
+      ? [{
+          href: "/parent/children",
+          title: "My children",
+          description: "View linked children or request a new link.",
+          icon: Users,
+        }]
+      : []),
     {
       href: `/${category}/profile`,
       title: "Your school profile",
@@ -95,8 +103,7 @@ export default function Dashboard() {
             More of your school day, coming together.
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
-            Academic records, classes and family connections are not available
-            in this release. Contact your school for current information.
+            Contact your school for current academic records and class information.
           </p>
         </div>
       )}

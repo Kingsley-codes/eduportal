@@ -138,13 +138,24 @@ export default function Login({
               <ArrowRight size={18} />
             </button>
           </form>
+          {category === "parent" && (
+            <Link href="/parent/signup" className="mt-5 inline-flex font-semibold text-primary hover:underline">
+              Create a parent account
+            </Link>
+          )}
+          {category === "student" && (
+            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-primary">
+              <Link href="/student/register" className="hover:underline">Apply for admission</Link>
+              <Link href="/student/application" className="hover:underline">Check application status</Link>
+            </div>
+          )}
           <div className="mt-7 border-t border-border pt-6 text-sm leading-6 text-muted">
             <p className="font-semibold text-foreground">
               Need help accessing your account?
             </p>
             <p className="mt-1">
               Contact your school administrator for a secure password reset
-              link. New staff should use the invitation sent to their email.
+              link. If you received an invitation, open the link in your email.
             </p>
           </div>
           <p className="mt-8 flex items-center gap-2 text-xs text-muted">
