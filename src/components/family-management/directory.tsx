@@ -18,6 +18,7 @@ import {
 } from "@/lib/api";
 import FamilyDetails from "./details";
 import Invitation from "./invitation";
+import StudentPlacement from "./student-placement";
 import type { Directory, FamilyAccount, FamilyCategory } from "./types";
 
 export default function FamilyDirectory({
@@ -40,6 +41,7 @@ export default function FamilyDirectory({
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [inviting, setInviting] = useState(false);
+  const [needsPlacement, setNeedsPlacement] = useState(false);
   const [selected, setSelected] = useState<{
     person: FamilyAccount;
     action?: StaffStatusAction;
@@ -111,7 +113,35 @@ export default function FamilyDirectory({
           {notice}
         </p>
       )}
-      <section className="overflow-hidden rounded-xl border border-border bg-surface">
+      {!parents && (
+        <div
+          role="group"
+          aria-label="Student directory filters"
+          className="flex flex-wrap gap-2"
+        >
+          <button
+            type="button"
+            aria-pressed={!needsPlacement}
+            className={needsPlacement ? secondaryClass : buttonClass}
+            onClick={() => setNeedsPlacement(false)}
+          >
+            All students
+          </button>
+          <button
+            type="button"
+            aria-pressed={needsPlacement}
+            className={needsPlacement ? buttonClass : secondaryClass}
+            onClick={() => setNeedsPlacement(true)}
+          >
+            Needs placement
+          </button>
+        </div>
+      )}
+      {needsPlacement && <StudentPlacement onAssigned={reload} />}
+      <section
+        hidden={needsPlacement}
+        className="overflow-hidden rounded-xl border border-border bg-surface"
+      >
         <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
           <form onSubmit={submitSearch} className="flex min-w-0 flex-1 gap-2">
             <input

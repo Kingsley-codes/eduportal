@@ -3,6 +3,12 @@
 import { useState, type FormEvent } from "react";
 import Dialog from "@/components/dialog";
 import { Field as FormField } from "@/components/form-field";
+import {
+  Feedback,
+  Select,
+  useResource,
+  type PlacementCatalog,
+} from "@/components/operations/shared";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import type { Directory, FamilyAccount, FamilyCategory } from "./types";
 
@@ -46,6 +52,10 @@ export default function Invitation({
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [searchError, setSearchError] = useState("");
+  const [levelId, setLevelId] = useState("");
+  const options = useResource<Pick<PlacementCatalog, "levels">>(
+    category === "student" ? "/api/student/registration-options" : null,
+  );
 
   async function findStudents(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -131,16 +141,36 @@ export default function Invitation({
           <Field name="firstName" label="First name" />
           <Field name="lastName" label="Last name" />
           <Field name="email" label="Email" type="email" maxLength={254} />
-          <Field
-            name="phone"
-            label="Phone number"
-            type="tel"
-            optional
-          />
+          <Field name="phone" label="Phone number" type="tel" optional />
           {category === "student" && (
             <>
-              <Field name="class" label="Class" />
-              <Field name="department" label="Department" optional />
+              <div>
+                <Select
+                  name="levelId"
+                  label="Class level"
+                  value={levelId}
+                  onChange={setLevelId}
+                  disabled={!options.data?.levels.length}
+                  required
+                >
+                  <option value="">Select a class level</option>
+                  {options.data?.levels.map((level) => (
+                    <option key={level._id} value={level._id}>
+                      {level.name}
+                    </option>
+                  ))}
+                </Select>
+                <Feedback
+                  loading={options.loading}
+                  error={options.error}
+                  retry={options.reload}
+                />
+                {options.data && options.data.levels.length === 0 && (
+                  <p className="mt-2 text-sm text-muted">
+                    Ask a Records Admin to add a class level.
+                  </p>
+                )}
+              </div>
               <Field name="dateOfBirth" label="Date of birth" type="date" />
               <Field
                 name="address"
@@ -154,11 +184,7 @@ export default function Invitation({
                   name="guardianRelationship"
                   label="Relationship to student"
                 />
-                <Field
-                  name="guardianPhone"
-                  label="Phone number"
-                  type="tel"
-                />
+                <Field name="guardianPhone" label="Phone number" type="tel" />
                 <Field name="guardianAddress" label="Address" maxLength={300} />
                 <Field
                   name="guardianEmail"
@@ -282,7 +308,7 @@ export default function Invitation({
           <button
             type="submit"
             form="family-invitation"
-            disabled={busy || searching}
+            disabled={busy || searching || (category === "student" && !levelId)}
             className={buttonClass}
           >
             {busy ? "Sending…" : "Send invitation"}

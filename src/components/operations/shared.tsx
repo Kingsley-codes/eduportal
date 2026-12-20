@@ -230,6 +230,11 @@ export function PlacementFields({
   levelsName?: string;
 }) {
   const level = catalog.levels.find(({ _id }) => _id === value.levelId);
+  const arms = catalog.arms.filter(
+    (item) =>
+      item.levelId === value.levelId &&
+      (item.active !== false || item._id === value.armId),
+  );
   return (
     <>
       <Select
@@ -248,7 +253,7 @@ export function PlacementFields({
             </option>
           ))}
       </Select>
-      {includeArm && (
+      {includeArm && arms.length > 0 && (
         <Select
           label="Class arm"
           value={value.armId}
@@ -256,18 +261,12 @@ export function PlacementFields({
           required={required}
         >
           <option value="">Select class arm</option>
-          {catalog.arms
-            .filter(
-              (item) =>
-                item.levelId === value.levelId &&
-                (item.active !== false || item._id === value.armId),
-            )
-            .map((item) => (
-              <option key={item._id} value={item._id}>
-                {item.name}
-                {item.active === false ? " (inactive)" : ""}
-              </option>
-            ))}
+          {arms.map((item) => (
+            <option key={item._id} value={item._id}>
+              {item.name}
+              {item.active === false ? " (inactive)" : ""}
+            </option>
+          ))}
         </Select>
       )}
       {level?.usesDepartments && (
