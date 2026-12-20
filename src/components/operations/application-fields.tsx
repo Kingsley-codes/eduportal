@@ -11,33 +11,10 @@ export type Contact = {
   email?: string;
   address?: string;
 };
-export type Application = {
-  _id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  address: string;
-  phone?: string;
-  previousSchool?: string;
-  dateOfBirth?: string;
-  gender?: string;
-  contact?: Contact;
-  secondContact?: Contact;
-  levelId: string;
-  departmentId?: string;
-  version: number;
-  status: "pending" | "approved" | "rejected";
-  createdAt: string;
-  reason?: string;
-  admissionNumber?: string;
-  photoUrl?: string | null;
-};
 
 export function PersonalFields({
-  application,
   required = true,
 }: {
-  application?: Application;
   required?: boolean;
 }) {
   return (
@@ -45,7 +22,6 @@ export function PersonalFields({
       <Field
         label="First name"
         name="firstName"
-        defaultValue={application?.firstName}
         maxLength={100}
         autoComplete="given-name"
         required={required}
@@ -53,7 +29,6 @@ export function PersonalFields({
       <Field
         label="Last name"
         name="lastName"
-        defaultValue={application?.lastName}
         maxLength={100}
         autoComplete="family-name"
         required={required}
@@ -61,7 +36,6 @@ export function PersonalFields({
       <Field
         label="Residential address"
         name="address"
-        defaultValue={application?.address}
         maxLength={300}
         required={required}
       />
@@ -69,19 +43,16 @@ export function PersonalFields({
         label="Student phone (optional)"
         name="phone"
         type="tel"
-        defaultValue={application?.phone}
       />
       <Field
         label="Date of birth (optional)"
         name="dateOfBirth"
         type="date"
-        defaultValue={application?.dateOfBirth?.slice(0, 10)}
       />
       <label className="grid gap-2 text-sm font-medium">
         Gender
         <select
           name="gender"
-          defaultValue={application?.gender ?? ""}
           className={inputClass}
           required={required}
         >
@@ -95,7 +66,6 @@ export function PersonalFields({
       <Field
         label="Previous school (optional)"
         name="previousSchool"
-        defaultValue={application?.previousSchool}
         maxLength={100}
       />
     </>
@@ -254,7 +224,7 @@ export function studentContactData(form: FormData) {
   };
 }
 
-export function applicationData(form: FormData) {
+export function registrationData(form: FormData) {
   return {
     ...Object.fromEntries(
       [

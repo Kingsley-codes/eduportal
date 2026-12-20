@@ -106,6 +106,10 @@ export default function FamilyDetails({
   }
 
   const account = detail?.account ?? person;
+  function canChangeStatus(target: StaffStatusAction["status"]) {
+    return isStatusActionAvailable(account.status, target) ||
+      (target === "active" && account.canActivate === true);
+  }
   return (
     <Dialog
       label={`${account.firstName} ${account.lastName} details`}
@@ -176,6 +180,13 @@ export default function FamilyDetails({
                 <p>Date of birth · {account.dateOfBirth.slice(0, 10)}</p>
               )}
               {account.address && <p>Address · {account.address}</p>}
+              {account.gender && <p>Gender · {account.gender}</p>}
+              {account.previousSchool && <p>Previous school · {account.previousSchool}</p>}
+              {account.photoUrl && (
+                <a href={account.photoUrl} target="_blank" rel="noreferrer" className="text-primary underline">
+                  View student photo
+                </a>
+              )}
               {category === "parent" && !account.phone && (
                 <p className="text-muted">No phone number provided.</p>
               )}
@@ -278,7 +289,7 @@ export default function FamilyDetails({
               <div className="flex flex-wrap gap-2">
                 {statusActions
                   .filter((option) =>
-                    isStatusActionAvailable(account.status, option.status),
+                    canChangeStatus(option.status),
                   )
                   .map((option) => (
                     <button
@@ -291,7 +302,7 @@ export default function FamilyDetails({
                       {option.label}
                     </button>
                   ))}
-                {account.status === "pending" && (
+                {account.status === "pending" && !account.canActivate && (
                   <button
                     disabled={busy}
                     className={secondaryClass}
@@ -325,7 +336,7 @@ export default function FamilyDetails({
                 )}
               </div>
               {action &&
-                isStatusActionAvailable(account.status, action.status) && (
+                canChangeStatus(action.status) && (
                   <form
                     className="space-y-3 rounded-lg border border-border p-4"
                     onSubmit={updateStatus}

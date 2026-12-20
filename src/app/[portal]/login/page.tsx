@@ -132,8 +132,8 @@ export default function Login({
           )}
           {category === "student" && (
             <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-primary">
-              <Link href="/student/register" className="hover:underline">Apply for admission</Link>
-              <Link href="/student/application" className="hover:underline">Check application status</Link>
+              <Link href="/student/register" className="hover:underline">Register as a student</Link>
+              <Link href="/student/application" className="hover:underline">Check account status</Link>
             </div>
           )}
           <div className="mt-7 border-t border-border pt-6 text-sm leading-6 text-muted">

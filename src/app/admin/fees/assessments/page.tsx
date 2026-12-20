@@ -69,7 +69,7 @@ export default function FeeAssessmentsPage() {
         )}
         {assessments.data && (
           <>
-            <AssessmentTable items={assessments.data.items} />
+            <AssessmentTable items={assessments.data.items} showStudent />
             <Pagination data={assessments.data} update={setPage} />
           </>
         )}

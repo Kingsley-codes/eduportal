@@ -30,6 +30,7 @@ export default function Dialog({
       aria-label={label}
       onCancel={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         onClose();
       }}
       onClick={(event) => {

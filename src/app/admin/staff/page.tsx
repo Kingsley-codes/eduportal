@@ -1,7 +1,12 @@
-﻿"use client";
-import { useEffect, useId, useRef, useState } from "react";
+"use client";
+import { useEffect, useState } from "react";
 import Dialog from "@/components/dialog";
-import { EllipsisVertical, Plus, Search, Users, X } from "lucide-react";
+import {
+  PersonName,
+  RecordRow,
+  recordReference,
+} from "@/components/operations/record-table";
+import { Plus, Search, Users, X } from "lucide-react";
 import {
   accountIdFields,
   api,
@@ -29,90 +34,6 @@ type Directory = {
   page: number;
   pageSize: number;
 };
-
-function StaffActions({
-  person,
-  onView,
-}: {
-  person: Account;
-  onView: (action?: StaffStatusAction) => void;
-}) {
-  const menuId = useId();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const name = `${person.firstName} ${person.lastName}`;
-  const optionClass =
-    "block min-h-9 w-full rounded-md px-3 py-2 text-left text-sm enabled:hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50";
-
-  function placeMenu() {
-    const trigger = triggerRef.current;
-    const menu = menuRef.current;
-    if (!trigger || !menu || CSS.supports("top", "anchor(bottom)")) return;
-
-    const anchor = trigger.getBoundingClientRect();
-    const { clientWidth, clientHeight } = document.documentElement;
-    const openAbove = clientHeight - anchor.bottom < 168 && anchor.top >= 168;
-
-    menu.style.right = `clamp(0.5rem, ${clientWidth - anchor.right}px, calc(100% - 10rem - 0.5rem))`;
-    menu.style.top = openAbove ? "auto" : `${anchor.bottom}px`;
-    menu.style.bottom = openAbove ? `${clientHeight - anchor.top}px` : "auto";
-  }
-
-  function closeMenu() {
-    menuRef.current?.hidePopover();
-    triggerRef.current?.focus();
-  }
-
-  return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label={`Actions for ${name}`}
-        popoverTarget={menuId}
-        onClick={placeMenu}
-        className="inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-tint hover:text-foreground"
-      >
-        <EllipsisVertical size={19} aria-hidden="true" />
-      </button>
-      <div
-        ref={menuRef}
-        id={menuId}
-        popover="auto"
-        role="group"
-        aria-label={`Staff actions for ${name}`}
-        className="staff-actions-popover fixed inset-auto mx-0 my-1 w-40 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-surface p-1 text-foreground shadow-lg"
-      >
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          className={`${optionClass} font-semibold text-primary`}
-          onClick={() => {
-            closeMenu();
-            onView();
-          }}
-        >
-          View details
-        </button>
-        {statusActions.map((action) => (
-          <button
-            key={action.status}
-            type="button"
-            aria-haspopup="dialog"
-            disabled={!isStatusActionAvailable(person.status, action.status)}
-            className={optionClass}
-            onClick={() => {
-              closeMenu();
-              onView(action);
-            }}
-          >
-            {action.label}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
 
 export default function Staff() {
   const { category: portal, account } = usePortal();
@@ -329,8 +250,8 @@ export default function Staff() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-background text-xs text-muted">
                 <tr>
-                  <th className="px-5 py-4 font-medium">Staff member</th>
                   <th className="px-5 py-4 font-medium">Staff ID</th>
+                  <th className="px-5 py-4 font-medium">Staff member</th>
                   <th className="px-5 py-4 font-medium">Role</th>
                   <th className="px-5 py-4 font-medium">Status</th>
                   <th
@@ -344,44 +265,38 @@ export default function Staff() {
               {!data ? (
                 <StaffRowsSkeleton />
               ) : (
-                <tbody>
+                <tbody className="divide-y divide-border">
                   {data.items.map((person) => (
-                    <tr
+                    <RecordRow
                       key={person._id}
-                      className="border-b border-border last:border-0 hover:bg-background"
+                      id={
+                        person[accountIdFields[category]] ??
+                        recordReference("REC", person._id)
+                      }
+                      label={`${person.firstName} ${person.lastName}`}
+                      onView={() => setSelectedStaff({ person })}
+                      actions={statusActions.map((action) => ({
+                        label: action.label,
+                        disabled: !isStatusActionAvailable(
+                          person.status,
+                          action.status,
+                        ),
+                        run: () => setSelectedStaff({ person, action }),
+                      }))}
                     >
-                      <td className="px-5 py-5">
-                        <button
-                          type="button"
-                          aria-haspopup="dialog"
-                          onClick={() => setSelectedStaff({ person })}
-                          className="text-left font-semibold hover:text-primary"
-                        >
-                          {person.firstName} {person.lastName}
-                        </button>
-                        <p className="mt-1 text-xs text-muted">
-                          {person.email}
-                        </p>
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-5 font-mono text-xs">
-                        {person[accountIdFields[category]] ??
-                          "Pending assignment"}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-5 text-muted">
-                        {roleLabel(person.role)}
-                      </td>
-                      <td className="px-5 py-5">
-                        <StaffStatus status={person.status} />
-                      </td>
-                      <td className="px-5 py-5 text-center">
-                        <StaffActions
-                          person={person}
-                          onView={(action) =>
-                            setSelectedStaff({ person, action })
-                          }
+                      <td className="px-5 py-4">
+                        <PersonName
+                          name={`${person.firstName} ${person.lastName}`}
+                          email={person.email}
                         />
                       </td>
-                    </tr>
+                      <td className="whitespace-nowrap px-5 py-4 text-muted">
+                        {roleLabel(person.role)}
+                      </td>
+                      <td className="px-5 py-4">
+                        <StaffStatus status={person.status} />
+                      </td>
+                    </RecordRow>
                   ))}
                 </tbody>
               )}

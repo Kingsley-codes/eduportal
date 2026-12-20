@@ -86,10 +86,10 @@ test("parent signup is public and links are reachable from parent sign in", asyn
   const login = await fetch(base + "/parent/login");
   assert.ok((await login.text()).includes('href="/parent/signup"'));
 });
-test("student admission and application status pages are public and reachable", async () => {
+test("student registration and account status pages are public and reachable", async () => {
   for (const [path, title] of [
-    ["/student/register", "Apply for admission"],
-    ["/student/application", "Check application status"],
+    ["/student/register", "Student registration"],
+    ["/student/application", "Check account status"],
   ]) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
@@ -98,6 +98,7 @@ test("student admission and application status pages are public and reachable", 
     if (path === "/student/register") {
       assert.ok(html.includes('name="contact-name"'));
       assert.ok(html.includes('name="contact-phone"'));
+      assert.ok(html.includes('name="contact-address"'));
       assert.ok(html.includes("Add a second emergency contact"));
       const relationship = html.match(/<select[^>]+name="contact-relationship"[^>]*>(.*?)<\/select>/s);
       assert.ok(relationship);
@@ -125,7 +126,6 @@ test("protected pages render skeletons for their own content", async () => {
     ["/admin/parents", "Loading staff directory"],
     ["/parent/children", "Loading dashboard"],
     ["/admin/academics", "Loading dashboard"],
-    ["/admin/admissions", "Loading dashboard"],
     ["/admin/audit", "Loading dashboard"],
     ["/admin/fees", "Loading dashboard"],
     ["/admin/fees/assessments", "Loading dashboard"],

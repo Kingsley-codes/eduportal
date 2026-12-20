@@ -3,7 +3,12 @@
 import { useState } from "react";
 import Dialog from "@/components/dialog";
 import {
-  actionLink,
+  PersonName,
+  RecordDetails,
+  RecordRow,
+  recordReference,
+} from "@/components/operations/record-table";
+import {
   Feedback,
   Field,
   panel,
@@ -21,6 +26,7 @@ type Student = {
   _id: string;
   firstName: string;
   lastName: string;
+  email?: string;
   StudentID?: string;
   studentID?: string;
   class?: string;
@@ -120,6 +126,7 @@ export default function StudentPlacement({
     activeTerm ? "/api/admin/academics/enrollments?needsPlacement=true" : null,
   );
   const [student, setStudent] = useState<Student>();
+  const [selected, setSelected] = useState<Student>();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState("");
@@ -170,6 +177,7 @@ export default function StudentPlacement({
               <table className={tableClass}>
                 <thead className="bg-tint">
                   <tr>
+                    <th scope="col">Student ID</th>
                     <th scope="col">Student</th>
                     <th scope="col">Class</th>
                     <th scope="col">Missing</th>
@@ -180,29 +188,34 @@ export default function StudentPlacement({
                   {students
                     .slice((currentPage - 1) * pageSize, currentPage * pageSize)
                     .map((item) => (
-                      <tr key={item._id}>
+                      <RecordRow
+                        key={item._id}
+                        id={
+                          item.StudentID ??
+                          item.studentID ??
+                          recordReference("REC", item._id)
+                        }
+                        label={`${item.firstName} ${item.lastName}`}
+                        onView={() => setSelected(item)}
+                        actions={[
+                          {
+                            label: "Assign placement",
+                            run: () => {
+                              setNotice("");
+                              setStudent(item);
+                            },
+                          },
+                        ]}
+                      >
                         <td>
-                          {item.firstName} {item.lastName}
-                          <div className="text-xs text-muted">
-                            {item.StudentID ?? item.studentID}
-                          </div>
+                          <PersonName
+                            name={`${item.firstName} ${item.lastName}`}
+                            email={item.email}
+                          />
                         </td>
                         <td>{item.class || "—"}</td>
                         <td>{item.missing.join(", ")}</td>
-                        <td>
-                          <button
-                            className={actionLink}
-                            aria-haspopup="dialog"
-                            aria-label={`Assign placement for ${item.firstName} ${item.lastName}`}
-                            onClick={() => {
-                              setNotice("");
-                              setStudent(item);
-                            }}
-                          >
-                            Assign placement
-                          </button>
-                        </td>
-                      </tr>
+                      </RecordRow>
                     ))}
                 </tbody>
               </table>
@@ -228,6 +241,35 @@ export default function StudentPlacement({
             </div>
           )}
         </div>
+      )}
+      {selected && (
+        <RecordDetails
+          title={`${selected.firstName} ${selected.lastName}`}
+          close={() => setSelected(undefined)}
+          fields={[
+            [
+              "Student ID",
+              selected.StudentID ??
+                selected.studentID ??
+                recordReference("REC", selected._id),
+            ],
+            ["Email", selected.email],
+            ["Class", selected.class],
+            ["Missing placement details", selected.missing.join(", ")],
+          ]}
+        >
+          <button
+            type="button"
+            className={secondaryClass}
+            onClick={() => {
+              setNotice("");
+              setStudent(selected);
+              setSelected(undefined);
+            }}
+          >
+            Assign placement
+          </button>
+        </RecordDetails>
       )}
       {student && catalog.data && (
         <Assignment

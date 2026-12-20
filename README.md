@@ -20,8 +20,7 @@ Gmail, MongoDB, JWT and Cloudinary secrets belong only in the backend. Existing 
 - `/admin/staff`: Super Admin directory, filters and invitation form. The staff details modal shows read-only profile information, account status actions, status history and invitation delivery.
 - `/admin/students`, `/admin/parents`: Super Admin and Admissions Admin directories with invitations, status controls and account details. The parent directory also supports reviewing pending child links and selecting pre-approved links at invitation.
 - `/parent/signup`, `/parent/children`: parent signup and optional child linking using student name and admission number. Parents can return later to submit requests and view approved links.
-- `/student/register`, `/student/application`: student admission application and status lookup.
-- `/admin/admissions`: Admissions and Super Admin review, corrections, approval and rejection.
+- `/student/register`, `/student/application`: student registration and account status lookup. Activate pending students from the Students directory.
 - `/admin/settings`, `/admin/sessions`: school identity, term calendar, activation, student progression and session rollover. Records Admins can manage sessions and terms.
 - `/admin/academics`, `/teacher/assignments`: academic catalog and class/subject assignments. Teachers can see their own assignments by term.
 - `/admin/audit`: Super Admin audit filters, event table and details.

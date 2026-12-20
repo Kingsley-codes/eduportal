@@ -43,12 +43,3 @@ input,
 select {
   -webkit-tap-highlight-color: transparent;
 }
-
-@supports (top: anchor(bottom)) {
-  .staff-actions-popover {
-    top: anchor(bottom);
-    right: anchor(right);
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    position-visibility: anchors-visible;
-  }
-}

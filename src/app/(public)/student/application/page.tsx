@@ -13,13 +13,12 @@ import {
 } from "@/components/operations/shared";
 
 type Status = {
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "active" | "suspended" | "expelled";
   submittedAt: string;
-  reason?: string;
   admissionNumber?: string;
 };
 
-export default function StudentApplicationStatus() {
+export default function StudentAccountStatus() {
   const action = useAction();
   const [result, setResult] = useState<Status>();
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -44,8 +43,8 @@ export default function StudentApplicationStatus() {
       >
         Back to student sign in
       </Link>
-      <Heading title="Check application status">
-        Use the email and password from your admission application.
+      <Heading title="Check account status">
+        Use the email and password from student registration.
       </Heading>
       <form className={`${panel} space-y-4`} onSubmit={submit}>
         <Field
@@ -71,21 +70,22 @@ export default function StudentApplicationStatus() {
         <section className={`${panel} space-y-3`} aria-live="polite">
           <h2 className="text-lg font-semibold">
             {result.status === "pending"
-              ? "Awaiting review"
-              : result.status === "approved"
-                ? "Admission approved"
-                : "Application rejected"}
+              ? "Awaiting activation"
+              : result.status === "active"
+                ? "Account active"
+                : result.status === "suspended"
+                  ? "Account suspended"
+                  : "Account unavailable"}
           </h2>
           <p className="text-sm text-muted">
             Submitted {result.submittedAt.slice(0, 10)}
           </p>
-          {result.reason && <p className="text-sm">{result.reason}</p>}
           {result.admissionNumber && (
             <p className="text-sm font-semibold">
               Admission number · {result.admissionNumber}
             </p>
           )}
-          {result.status === "approved" && (
+          {result.status === "active" && (
             <Link href="/student/login" className={buttonClass}>
               Continue to sign in
             </Link>
@@ -93,7 +93,7 @@ export default function StudentApplicationStatus() {
         </section>
       )}
       <Link href="/student/register" className={secondaryClass}>
-        Apply for admission
+        Register as a student
       </Link>
     </main>
   );

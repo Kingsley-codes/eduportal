@@ -4,6 +4,11 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePortal } from "@/components/portal-context";
 import Dialog from "@/components/dialog";
+import {
+  RecordDetails,
+  RecordRow,
+  recordReference,
+} from "@/components/operations/record-table";
 import StaffStatus from "@/app/admin/staff/staff-status";
 import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import { decimalNaira, naira, parseKobo } from "@/lib/money";
@@ -310,6 +315,7 @@ function FeeDetails({
 }) {
   const action = useAction();
   const [decision, setDecision] = useState<"submit" | "approve" | "reject">();
+  const [lineDetail, setLineDetail] = useState<{ line: FeeLine; id: string }>();
   const session = catalog.sessions.find(
     (entry) => entry._id === item.sessionId,
   );
@@ -355,22 +361,43 @@ function FeeDetails({
           <table className={tableClass}>
             <thead className="bg-tint">
               <tr>
+                <th>Item ID</th>
                 <th>Item</th>
                 <th>Description</th>
                 <th>Amount</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {item.items.map((line) => (
-                <tr key={line.name}>
-                  <td>{line.name}</td>
-                  <td>{line.description || "—"}</td>
-                  <td>{naira(line.amountKobo)}</td>
-                </tr>
-              ))}
+              {item.items.map((line, index) => {
+                const id = `${recordReference("FEE", item._id)}-${index + 1}`;
+                return (
+                  <RecordRow
+                    key={line.name}
+                    id={id}
+                    label={line.name}
+                    onView={() => setLineDetail({ line, id })}
+                  >
+                    <td>{line.name}</td>
+                    <td>{line.description || "—"}</td>
+                    <td>{naira(line.amountKobo)}</td>
+                  </RecordRow>
+                );
+              })}
             </tbody>
           </table>
         </div>
+        {lineDetail && (
+          <RecordDetails
+            title={lineDetail.line.name}
+            close={() => setLineDetail(undefined)}
+            fields={[
+              ["Item ID", lineDetail.id],
+              ["Amount", naira(lineDetail.line.amountKobo)],
+              ["Description", lineDetail.line.description || undefined],
+            ]}
+          />
+        )}
         <p className="font-semibold">Total · {naira(item.totalKobo)}</p>
         {item.reason && (
           <p className="text-sm">Rejection reason · {item.reason}</p>
@@ -541,6 +568,7 @@ export default function FeesPage() {
               <table className={tableClass}>
                 <thead className="bg-tint">
                   <tr>
+                    <th>Fee ID</th>
                     <th>Class scope</th>
                     <th>Session and term</th>
                     <th>Total</th>
@@ -553,8 +581,33 @@ export default function FeesPage() {
                     const session = catalog.data?.sessions.find(
                       (entry) => entry._id === item.sessionId,
                     );
+                    const editable =
+                      catalog.data &&
+                      canEditTerm(catalog.data, item.sessionId, item.termId);
+                    const revise = item.status === "approved";
                     return (
-                      <tr key={item._id}>
+                      <RecordRow
+                        key={item._id}
+                        id={recordReference("FEE", item._id)}
+                        label={item.scopeLabel}
+                        onView={() => setDetail(item)}
+                        actions={
+                          editable &&
+                          (revise ||
+                            item.status === "draft" ||
+                            item.status === "rejected")
+                            ? [
+                                {
+                                  label: revise
+                                    ? "Create revision"
+                                    : "Edit draft",
+                                  run: () =>
+                                    setEditor({ source: item, revise }),
+                                },
+                              ]
+                            : []
+                        }
+                      >
                         <td className="font-medium">{item.scopeLabel}</td>
                         <td>
                           {session?.name} ·{" "}
@@ -568,15 +621,7 @@ export default function FeesPage() {
                         <td>
                           <StaffStatus status={item.status} />
                         </td>
-                        <td>
-                          <button
-                            className={actionLink}
-                            onClick={() => setDetail(item)}
-                          >
-                            View details
-                          </button>
-                        </td>
-                      </tr>
+                      </RecordRow>
                     );
                   })}
                 </tbody>

@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import Dialog from "@/components/dialog";
+import {
+  RecordRow,
+  recordReference,
+} from "@/components/operations/record-table";
 import { usePortal } from "@/components/portal-context";
 import { secondaryClass } from "@/lib/api";
 import {
-  actionLink,
   Feedback,
   Field,
   Heading,
@@ -184,6 +187,7 @@ export default function AuditPage() {
               <table className={tableClass}>
                 <thead className="bg-tint">
                   <tr>
+                    <th>Event ID</th>
                     <th>Action</th>
                     <th>Actor</th>
                     <th>Record</th>
@@ -193,22 +197,19 @@ export default function AuditPage() {
                 </thead>
                 <tbody>
                   {events.data.items.map((event) => (
-                    <tr key={event._id}>
+                    <RecordRow
+                      key={event._id}
+                      id={recordReference("AUD", event._id)}
+                      label={event.action}
+                      onView={() => setSelected(event._id)}
+                    >
                       <td className="font-medium capitalize">{event.action}</td>
                       <td>{actor(event)}</td>
                       <td>{event.targetType ?? "—"}</td>
                       <td>
                         <DateTime timestamp={event.timestamp} />
                       </td>
-                      <td>
-                        <button
-                          className={actionLink}
-                          onClick={() => setSelected(event._id)}
-                        >
-                          View details
-                        </button>
-                      </td>
-                    </tr>
+                    </RecordRow>
                   ))}
                 </tbody>
               </table>

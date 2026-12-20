@@ -3,7 +3,6 @@
 import {
   BookOpen,
   CalendarDays,
-  ClipboardList,
   GraduationCap,
   LayoutGrid,
   ListChecks,
@@ -39,12 +38,6 @@ const links: SidebarLink[] = [
     href: "/admin/parents",
     label: "Parents",
     icon: Users,
-    requiredRoles: ["superadmin", "admissions"],
-  },
-  {
-    href: "/admin/admissions",
-    label: "Admissions",
-    icon: ClipboardList,
     requiredRoles: ["superadmin", "admissions"],
   },
   {

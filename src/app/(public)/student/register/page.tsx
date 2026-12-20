@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import {
-  applicationData,
+  registrationData,
   EmergencyContactFields,
   PersonalFields,
 } from "@/components/operations/application-fields";
@@ -25,13 +25,15 @@ const steps = [
   "Personal details",
   "Class selection",
   "Emergency contacts",
-  "Review application",
+  "Review registration",
 ];
 
 export default function StudentRegistration() {
   const school = useSchool();
   const options = useResource<
-    Pick<PlacementCatalog, "levels" | "departments"> & { photoAvailable: boolean }
+    Pick<PlacementCatalog, "levels" | "departments"> & {
+      photoAvailable: boolean;
+    }
   >("/api/student/registration-options");
   const action = useAction();
   const [step, setStep] = useState(0);
@@ -72,7 +74,7 @@ export default function StudentRegistration() {
     }
     void action.run(async () => {
       const body = JSON.stringify({
-        ...applicationData(data),
+        ...registrationData(data),
         levelId: placement.levelId,
         departmentId: placement.departmentId || null,
         email: data.get("email"),
@@ -99,20 +101,19 @@ export default function StudentRegistration() {
       >
         {school?.name ?? "School portal"} · Student sign in
       </Link>
-      <Heading title="Apply for admission">
+      <Heading title="Student registration">
         {done
-          ? "The school will review your application."
+          ? "Your account will be pending until the school activates it."
           : "Complete your details and choose your intended class."}
       </Heading>
       {done ? (
         <section className={panel}>
-          <h2 className="text-lg font-semibold">Application submitted</h2>
+          <h2 className="text-lg font-semibold">Registration submitted</h2>
           <p className="my-3 text-sm text-muted">
-            Use the email and password you entered to check your application
-            status.
+            Use the email and password you entered to check your account status.
           </p>
           <Link href="/student/application" className={buttonClass}>
-            Check application status
+            Check account status
           </Link>
         </section>
       ) : (
@@ -175,7 +176,7 @@ export default function StudentRegistration() {
             )}
           </div>
           <div hidden={step !== 2}>
-            <EmergencyContactFields required={step === 2} />
+            <EmergencyContactFields address required={step === 2} />
           </div>
           {step === 3 && (
             <>
@@ -239,7 +240,7 @@ export default function StudentRegistration() {
               </button>
             ) : (
               <Link href="/student/application" className={secondaryClass}>
-                Check an application
+                Check account status
               </Link>
             )}
             <button
@@ -251,7 +252,7 @@ export default function StudentRegistration() {
               {action.busy
                 ? "Submitting…"
                 : step === 3
-                  ? "Submit application"
+                  ? "Register"
                   : "Continue"}
             </button>
           </div>

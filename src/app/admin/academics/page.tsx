@@ -3,6 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { usePortal } from "@/components/portal-context";
 import Dialog from "@/components/dialog";
+import {
+  PersonName,
+  RecordDetails,
+  RecordRow,
+  recordReference,
+} from "@/components/operations/record-table";
 import StaffStatus from "@/app/admin/staff/staff-status";
 import { buttonClass, secondaryClass } from "@/lib/api";
 import {
@@ -13,7 +19,6 @@ import {
   panel,
   Select,
   SessionFields,
-  actionLink,
   send,
   tableClass,
   useAction,
@@ -40,6 +45,7 @@ type Assignment = {
   armId: string;
   subjectId?: string;
   teacherName: string;
+  teacherEmail?: string;
   className: string;
   subjectName?: string;
   current: boolean;
@@ -208,6 +214,7 @@ function Assignments({ catalog }: { catalog: Catalog }) {
   const [teacherId, setTeacherId] = useState("");
   const [history, setHistory] = useState(false);
   const [confirm, setConfirm] = useState<Assignment>();
+  const [selected, setSelected] = useState<Assignment>();
   const [notice, setNotice] = useState("");
   const teachers = useResource<Teacher[]>("/api/admin/academics/teachers");
   const rows = useResource<Assignment[]>(
@@ -304,8 +311,8 @@ function Assignments({ catalog }: { catalog: Catalog }) {
         </div>
         {current && (
           <p className="text-sm text-muted">
-            {current.teacherName} currently holds this role. Replacing the assignment
-            preserves its history.
+            {current.teacherName} currently holds this role. Replacing the
+            assignment preserves its history.
           </p>
         )}
         <Feedback
@@ -349,9 +356,10 @@ function Assignments({ catalog }: { catalog: Catalog }) {
             <table className={tableClass}>
               <thead className="bg-tint">
                 <tr>
+                  <th>Assignment ID</th>
+                  <th>Teacher</th>
                   <th>Class</th>
                   <th>Responsibility</th>
-                  <th>Teacher</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -360,22 +368,32 @@ function Assignments({ catalog }: { catalog: Catalog }) {
                 {rows.data
                   .filter((row) => history || row.current)
                   .map((row) => (
-                    <tr key={row._id}>
+                    <RecordRow
+                      key={row._id}
+                      id={recordReference("ASG", row._id)}
+                      label={`${row.teacherName}, ${row.className}`}
+                      onView={() => setSelected(row)}
+                      actions={
+                        row.current && !historical
+                          ? [
+                              {
+                                label: "End assignment",
+                                run: () => setConfirm(row),
+                              },
+                            ]
+                          : []
+                      }
+                    >
+                      <td>
+                        <PersonName
+                          name={row.teacherName}
+                          email={row.teacherEmail}
+                        />
+                      </td>
                       <td>{row.className}</td>
                       <td>{row.subjectName ?? "Class teacher"}</td>
-                      <td>{row.teacherName}</td>
                       <td>{row.current ? "Current" : "Ended"}</td>
-                      <td>
-                        {row.current && !historical && (
-                          <button
-                            className={actionLink}
-                            onClick={() => setConfirm(row)}
-                          >
-                            End assignment
-                          </button>
-                        )}
-                      </td>
-                    </tr>
+                    </RecordRow>
                   ))}
               </tbody>
             </table>
@@ -387,6 +405,33 @@ function Assignments({ catalog }: { catalog: Catalog }) {
           </div>
         )}
       </section>
+      {selected && (
+        <RecordDetails
+          title="Teacher assignment"
+          close={() => setSelected(undefined)}
+          fields={[
+            ["Assignment ID", recordReference("ASG", selected._id)],
+            ["Teacher", selected.teacherName],
+            ["Email", selected.teacherEmail],
+            ["Class", selected.className],
+            ["Responsibility", selected.subjectName ?? "Class teacher"],
+            ["Status", selected.current ? "Current" : "Ended"],
+          ]}
+        >
+          {selected.current && !historical && (
+            <button
+              type="button"
+              className={secondaryClass}
+              onClick={() => {
+                setConfirm(selected);
+                setSelected(undefined);
+              }}
+            >
+              End assignment
+            </button>
+          )}
+        </RecordDetails>
+      )}
       {confirm && (
         <Dialog
           label="End teacher assignment"
@@ -428,6 +473,7 @@ export default function AcademicsPage() {
   const catalog = useResource<Catalog>(allowed ? "/api/admin/academics" : null);
   const [section, setSection] = useState<Kind | "assignments">("classes");
   const [edit, setEdit] = useState<RecordItem | null | undefined>();
+  const [selected, setSelected] = useState<RecordItem>();
   if (!allowed) return <Feedback error="Records access is required." />;
   const entries: RecordItem[] =
     section === "assignments"
@@ -446,7 +492,14 @@ export default function AcademicsPage() {
         .join(", ");
     if ("usesDepartments" in item)
       return item.usesDepartments ? "Uses departments" : "General";
-    if ("code" in item) return item.code;
+  }
+  function id(item: RecordItem) {
+    return "code" in item
+      ? item.code
+      : recordReference(
+          section === "levels" ? "LVL" : section === "classes" ? "ARM" : "DEP",
+          item._id,
+        );
   }
   return (
     <div className="space-y-5">
@@ -473,6 +526,7 @@ export default function AcademicsPage() {
               className={section === key ? buttonClass : secondaryClass}
               onClick={() => {
                 setEdit(undefined);
+                setSelected(undefined);
                 setSection(key);
               }}
             >
@@ -495,31 +549,32 @@ export default function AcademicsPage() {
               <table className={tableClass}>
                 <thead className="bg-tint">
                   <tr>
+                    <th>
+                      {section === "subjects" ? "Subject code" : "Record ID"}
+                    </th>
                     <th>Name</th>
-                    <th>Configuration</th>
+                    {section !== "subjects" && <th>Configuration</th>}
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {entries.map((item) => (
-                    <tr key={item._id}>
+                    <RecordRow
+                      key={item._id}
+                      id={id(item)}
+                      label={item.name}
+                      onView={() => setSelected(item)}
+                      actions={[{ label: "Edit", run: () => setEdit(item) }]}
+                    >
                       <td className="font-medium">{item.name}</td>
-                      <td>{extra(item) || "—"}</td>
+                      {section !== "subjects" && <td>{extra(item) || "—"}</td>}
                       <td>
                         <StaffStatus
                           status={item.active ? "active" : "inactive"}
                         />
                       </td>
-                      <td>
-                        <button
-                          className={actionLink}
-                          onClick={() => setEdit(item)}
-                        >
-                          Edit
-                        </button>
-                      </td>
-                    </tr>
+                    </RecordRow>
                   ))}
                 </tbody>
               </table>
@@ -529,6 +584,33 @@ export default function AcademicsPage() {
                 </p>
               )}
             </div>
+            {selected && (
+              <RecordDetails
+                title={selected.name}
+                close={() => setSelected(undefined)}
+                fields={[
+                  [
+                    section === "subjects" ? "Subject code" : "Record ID",
+                    id(selected),
+                  ],
+                  ...(section === "subjects"
+                    ? []
+                    : [["Configuration", extra(selected)] as const]),
+                  ["Status", selected.active ? "Active" : "Inactive"],
+                ]}
+              >
+                <button
+                  type="button"
+                  className={secondaryClass}
+                  onClick={() => {
+                    setEdit(selected);
+                    setSelected(undefined);
+                  }}
+                >
+                  Edit
+                </button>
+              </RecordDetails>
+            )}
             {edit !== undefined && (
               <CatalogForm
                 catalog={catalog.data}

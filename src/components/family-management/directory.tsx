@@ -6,6 +6,17 @@ import { usePortal } from "@/components/portal-context";
 import { StaffRowsSkeleton } from "@/components/portal-pages/skeletons";
 import StaffStatus from "@/app/admin/staff/staff-status";
 import {
+  PersonName,
+  RecordRow,
+  recordReference,
+} from "@/components/operations/record-table";
+import {
+  Feedback,
+  useResource,
+  type Catalog,
+} from "@/components/operations/shared";
+import {
+  isStatusActionAvailable,
   statusActions,
   type StaffStatusAction,
 } from "@/app/admin/staff/staff-detail";
@@ -34,6 +45,22 @@ export default function FamilyDirectory({
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [classFilter, setClassFilter] = useState({
+    levelId: "",
+    armId: "",
+    departmentId: "",
+  });
+  const { levelId, armId, departmentId } = classFilter;
+  const catalog = useResource<Catalog>(
+    permitted && !parents ? "/api/admin/academics" : null,
+  );
+  const level = catalog.data?.levels.find((item) => item._id === levelId);
+  const arms =
+    catalog.data?.arms.filter((item) => item.levelId === levelId) ?? [];
+  const departments =
+    catalog.data?.departments.filter((item) =>
+      item.levelIds.includes(levelId),
+    ) ?? [];
   const [pending, setPending] = useState(false);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Directory>();
@@ -55,16 +82,32 @@ export default function FamilyDirectory({
       status,
       page: String(page),
       pending: String(pending),
+      ...(levelId && { levelId }),
+      ...(armId && { armId }),
+      ...(departmentId && { departmentId }),
     });
     api<Directory>(`/api/admin/${category}s?${query}`, {
       signal: controller.signal,
     })
-      .then(setData)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
       .catch((error: Error) => {
         if (!controller.signal.aborted) setError(error.message);
       });
     return () => controller.abort();
-  }, [category, page, pending, permitted, search, status, attempt]);
+  }, [
+    category,
+    page,
+    pending,
+    permitted,
+    search,
+    status,
+    attempt,
+    levelId,
+    armId,
+    departmentId,
+  ]);
 
   function reload() {
     setError("");
@@ -75,6 +118,12 @@ export default function FamilyDirectory({
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSearch(draft.trim());
+    setPage(1);
+    reload();
+  }
+
+  function filterClass(value: typeof classFilter) {
+    setClassFilter(value);
     setPage(1);
     reload();
   }
@@ -143,7 +192,10 @@ export default function FamilyDirectory({
         className="overflow-hidden rounded-xl border border-border bg-surface"
       >
         <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
-          <form onSubmit={submitSearch} className="flex min-w-0 flex-1 gap-2">
+          <form
+            onSubmit={submitSearch}
+            className="flex min-w-0 flex-1 basis-60 gap-2"
+          >
             <input
               aria-label={`Search ${title.toLowerCase()}`}
               placeholder={
@@ -168,7 +220,7 @@ export default function FamilyDirectory({
               setPage(1);
               reload();
             }}
-            className={`${inputClass} w-auto`}
+            className={`${inputClass} w-auto! max-w-full`}
           >
             <option value="">All statuses</option>
             {["active", "pending", "suspended", "expelled"].map((value) => (
@@ -177,6 +229,70 @@ export default function FamilyDirectory({
               </option>
             ))}
           </select>
+          {!parents && (
+            <>
+              <select
+                aria-label="Filter by class"
+                value={levelId}
+                disabled={!catalog.data}
+                onChange={(event) =>
+                  filterClass({
+                    levelId: event.target.value,
+                    armId: "",
+                    departmentId: "",
+                  })
+                }
+                className={`${inputClass} w-auto! max-w-full`}
+              >
+                <option value="">All classes</option>
+                {catalog.data?.levels.map((item) => (
+                  <option key={item._id} value={item._id}>
+                    {item.name}
+                    {!item.active && " (inactive)"}
+                  </option>
+                ))}
+              </select>
+              {level && arms.length > 0 && (
+                <select
+                  aria-label="Filter by class arm"
+                  value={armId}
+                  onChange={(event) =>
+                    filterClass({ ...classFilter, armId: event.target.value })
+                  }
+                  className={`${inputClass} w-auto! max-w-full`}
+                >
+                  <option value="">All arms</option>
+                  {arms.map((item) => (
+                    <option key={item._id} value={item._id}>
+                      {item.name}
+                      {!item.active && " (inactive)"}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {level?.usesDepartments && departments.length > 0 && (
+                <select
+                  aria-label="Filter by department"
+                  value={departmentId}
+                  onChange={(event) =>
+                    filterClass({
+                      ...classFilter,
+                      departmentId: event.target.value,
+                    })
+                  }
+                  className={`${inputClass} w-auto! max-w-full`}
+                >
+                  <option value="">All departments</option>
+                  {departments.map((item) => (
+                    <option key={item._id} value={item._id}>
+                      {item.name}
+                      {!item.active && " (inactive)"}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </>
+          )}
           {parents && (
             <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
               <input
@@ -193,6 +309,11 @@ export default function FamilyDirectory({
             </label>
           )}
         </div>
+        {catalog.error && (
+          <div className="px-4">
+            <Feedback error={catalog.error} retry={catalog.reload} />
+          </div>
+        )}
         {error && (
           <p
             role="alert"
@@ -221,10 +342,10 @@ export default function FamilyDirectory({
                   <thead className="bg-tint text-xs text-muted">
                     <tr>
                       <th scope="col" className="px-4 py-3">
-                        {parents ? "Parent" : "Student"}
+                        {parents ? "Parent ID" : "Student ID"}
                       </th>
                       <th scope="col" className="px-4 py-3">
-                        Email
+                        {parents ? "Parent" : "Student"}
                       </th>
                       <th scope="col" className="px-4 py-3">
                         Status
@@ -239,23 +360,33 @@ export default function FamilyDirectory({
                   </thead>
                   <tbody className="divide-y divide-border">
                     {data.items.map((person) => {
-                      const action = statusActions.find(
-                        (option) =>
-                          (person.status === "active" &&
-                            option.status === "suspended") ||
-                          (person.status === "suspended" &&
-                            option.status === "active"),
-                      );
                       const name = `${person.firstName} ${person.lastName}`;
                       return (
-                        <tr key={person._id}>
-                          <th scope="row" className="px-4 py-3 text-left">
-                            <span className="block font-semibold">{name}</span>
-                            <span className="block text-xs font-normal text-muted">
-                              {person[accountIdFields[category]] ?? "—"}
-                            </span>
-                          </th>
-                          <td className="px-4 py-3">{person.email}</td>
+                        <RecordRow
+                          key={person._id}
+                          id={
+                            person[accountIdFields[category]] ??
+                            recordReference(
+                              "REC",
+                              person._id,
+                            )
+                          }
+                          label={name}
+                          onView={() => setSelected({ person })}
+                          actions={statusActions
+                            .filter(
+                              (action) =>
+                                isStatusActionAvailable(person.status, action.status) ||
+                                (action.status === "active" && person.canActivate),
+                            )
+                            .map((action) => ({
+                              label: action.label,
+                              run: () => setSelected({ person, action }),
+                            }))}
+                        >
+                          <td className="px-4 py-3">
+                            <PersonName name={name} email={person.email} />
+                          </td>
                           <td className="px-4 py-3">
                             <StaffStatus status={person.status} />
                           </td>
@@ -263,32 +394,13 @@ export default function FamilyDirectory({
                             {parents
                               ? person.pendingCount || "—"
                               : (person.class ?? "—")}
+                            {!parents && person.department && (
+                              <div className="mt-1 text-xs text-muted">
+                                {person.department}
+                              </div>
+                            )}
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-3 whitespace-nowrap">
-                              <button
-                                aria-label={`View details for ${name}`}
-                                aria-haspopup="dialog"
-                                onClick={() => setSelected({ person })}
-                                className="min-h-10 font-semibold text-primary hover:underline"
-                              >
-                                View details
-                              </button>
-                              {action && (
-                                <button
-                                  aria-label={`${action.label} ${name}`}
-                                  aria-haspopup="dialog"
-                                  onClick={() =>
-                                    setSelected({ person, action })
-                                  }
-                                  className="min-h-10 font-medium hover:underline"
-                                >
-                                  {action.label}
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
+                        </RecordRow>
                       );
                     })}
                   </tbody>

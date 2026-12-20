@@ -7,6 +7,10 @@ export type FamilyAccount = Account & {
   department?: string;
   address?: string;
   dateOfBirth?: string;
+  gender?: string;
+  previousSchool?: string;
+  photoUrl?: string | null;
+  canActivate?: boolean;
   contact?: Contact;
   secondContact?: Contact;
   pendingCount?: number;

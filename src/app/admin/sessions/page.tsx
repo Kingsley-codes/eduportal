@@ -4,6 +4,12 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { usePortal } from "@/components/portal-context";
 import Dialog from "@/components/dialog";
+import {
+  PersonName,
+  RecordDetails,
+  RecordRow,
+  recordReference,
+} from "@/components/operations/record-table";
 import StaffStatus from "@/app/admin/staff/staff-status";
 import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import {
@@ -53,6 +59,7 @@ type Student = {
   _id: string;
   firstName: string;
   lastName: string;
+  email?: string;
   StudentID?: string;
   studentID?: string;
   enrollment: Enrollment | null;
@@ -64,6 +71,8 @@ type Plan = {
   blockers: string[];
   moves: {
     studentId: string;
+    studentCode?: string;
+    email?: string;
     name: string;
     fromClass: string;
     className: string;
@@ -443,6 +452,7 @@ function ProgressionEditor({
 }
 
 function Progression({ catalog }: { catalog: Catalog }) {
+  const [selected, setSelected] = useState<Student>();
   const roster = useResource<Student[]>(
     catalog.school?.activeSessionId ? "/api/admin/academics/enrollments" : null,
   );
@@ -491,6 +501,7 @@ function Progression({ catalog }: { catalog: Catalog }) {
           <table className={tableClass}>
             <thead className="bg-tint">
               <tr>
+                <th>Student ID</th>
                 <th>Student</th>
                 <th>Class</th>
                 <th>Decision</th>
@@ -499,26 +510,35 @@ function Progression({ catalog }: { catalog: Catalog }) {
             </thead>
             <tbody>
               {filtered.slice((current - 1) * 25, current * 25).map((item) => (
-                <tr key={item._id}>
+                <RecordRow
+                  key={item._id}
+                  id={
+                    item.StudentID ??
+                    item.studentID ??
+                    recordReference("REC", item._id)
+                  }
+                  label={`${item.firstName} ${item.lastName}`}
+                  onView={() => setSelected(item)}
+                  actions={[
+                    {
+                      label: item.enrollment
+                        ? "Record decision"
+                        : "Place student",
+                      run: () => setStudent(item),
+                    },
+                  ]}
+                >
                   <td>
-                    {item.firstName} {item.lastName}
-                    <div className="text-xs text-muted">
-                      {item.StudentID ?? item.studentID}
-                    </div>
+                    <PersonName
+                      name={`${item.firstName} ${item.lastName}`}
+                      email={item.email}
+                    />
                   </td>
                   <td>{item.enrollment?.className ?? "Unplaced"}</td>
                   <td className="capitalize">
                     {item.enrollment?.promotion?.decision ?? "—"}
                   </td>
-                  <td>
-                    <button
-                      className={actionLink}
-                      onClick={() => setStudent(item)}
-                    >
-                      {item.enrollment ? "Record decision" : "Place student"}
-                    </button>
-                  </td>
-                </tr>
+                </RecordRow>
               ))}
             </tbody>
           </table>
@@ -546,6 +566,35 @@ function Progression({ catalog }: { catalog: Catalog }) {
           )}
         </div>
       )}
+      {selected && (
+        <RecordDetails
+          title={`${selected.firstName} ${selected.lastName}`}
+          close={() => setSelected(undefined)}
+          fields={[
+            [
+              "Student ID",
+              selected.StudentID ??
+                selected.studentID ??
+                recordReference("REC", selected._id),
+            ],
+            ["Email", selected.email],
+            ["Class", selected.enrollment?.className ?? "Unplaced"],
+            ["Decision", selected.enrollment?.promotion?.decision],
+            ["Reason", selected.enrollment?.promotion?.reason],
+          ]}
+        >
+          <button
+            type="button"
+            className={secondaryClass}
+            onClick={() => {
+              setStudent(selected);
+              setSelected(undefined);
+            }}
+          >
+            {selected.enrollment ? "Record decision" : "Place student"}
+          </button>
+        </RecordDetails>
+      )}
       {student && (
         <ProgressionEditor
           student={student}
@@ -571,6 +620,7 @@ function Rollover({
   const action = useAction();
   const [target, setTarget] = useState("");
   const [plan, setPlan] = useState<Plan>();
+  const [moveDetails, setMoveDetails] = useState<Plan["moves"][number]>();
   const active = catalog.sessions.find(
     (item) => item._id === catalog.school?.activeSessionId,
   );
@@ -648,27 +698,57 @@ function Rollover({
                 <table className={tableClass}>
                   <thead className="sticky top-0 bg-tint">
                     <tr>
+                      <th>Student ID</th>
                       <th>Student</th>
                       <th>Current class</th>
                       <th>Next class</th>
                       <th>Decision</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {plan.moves.map((move) => (
-                      <tr key={move.studentId}>
-                        <td>{move.name}</td>
+                      <RecordRow
+                        key={move.studentId}
+                        id={
+                          move.studentCode ??
+                          recordReference("REC", move.studentId)
+                        }
+                        label={move.name}
+                        onView={() => setMoveDetails(move)}
+                      >
+                        <td>
+                          <PersonName name={move.name} email={move.email} />
+                        </td>
                         <td>{move.fromClass}</td>
                         <td>
                           {move.className}
                           {move.departmentName && ` / ${move.departmentName}`}
                         </td>
                         <td className="capitalize">{move.decision}</td>
-                      </tr>
+                      </RecordRow>
                     ))}
                   </tbody>
                 </table>
               </div>
+            )}
+            {moveDetails && (
+              <RecordDetails
+                title={moveDetails.name}
+                close={() => setMoveDetails(undefined)}
+                fields={[
+                  [
+                    "Student ID",
+                    moveDetails.studentCode ??
+                      recordReference("REC", moveDetails.studentId),
+                  ],
+                  ["Email", moveDetails.email],
+                  ["Current class", moveDetails.fromClass],
+                  ["Next class", moveDetails.className],
+                  ["Department", moveDetails.departmentName || undefined],
+                  ["Decision", moveDetails.decision],
+                ]}
+              />
             )}
             <Feedback error={action.error} />
             <div className="flex flex-wrap justify-end gap-2">
