@@ -1,6 +1,7 @@
 ﻿"use client";
 import { useState } from "react";
 import { usePortal } from "@/components/portal-context";
+import { Field } from "@/components/form-field";
 import {
   accountIdFields,
   api,
@@ -82,15 +83,12 @@ export default function Profile() {
               />
             </label>
           </div>
-          <label className="block text-sm font-medium">
-            Phone number
-            <input
-              name="phone"
-              type="tel"
-              defaultValue={account.phone}
-              className={`mt-2 ${inputClass}`}
-            />
-          </label>
+          <Field
+            label="Phone number"
+            name="phone"
+            type="tel"
+            defaultValue={account.phone}
+          />
           <dl className="grid gap-6 py-4 sm:grid-cols-2">
             <div>
               <dt className="text-xs text-muted">

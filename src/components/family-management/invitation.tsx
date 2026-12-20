@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Dialog from "@/components/dialog";
+import { Field as FormField } from "@/components/form-field";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import type { Directory, FamilyAccount, FamilyCategory } from "./types";
 
@@ -19,17 +20,13 @@ function Field({
   maxLength?: number;
 }) {
   return (
-    <label className="grid gap-2 text-sm font-medium">
-      {label}
-      {optional && " (optional)"}
-      <input
-        name={name}
-        type={type}
-        required={!optional}
-        maxLength={maxLength}
-        className={inputClass}
-      />
-    </label>
+    <FormField
+      label={optional ? `${label} (optional)` : label}
+      name={name}
+      type={type}
+      required={!optional}
+      maxLength={maxLength}
+    />
   );
 }
 
@@ -139,7 +136,6 @@ export default function Invitation({
             label="Phone number"
             type="tel"
             optional
-            maxLength={25}
           />
           {category === "student" && (
             <>
@@ -162,7 +158,6 @@ export default function Invitation({
                   name="guardianPhone"
                   label="Phone number"
                   type="tel"
-                  maxLength={25}
                 />
                 <Field name="guardianAddress" label="Address" maxLength={300} />
                 <Field

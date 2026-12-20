@@ -17,7 +17,7 @@ import {
   PlacementFields,
   useAction,
   useResource,
-  type Catalog,
+  type PlacementCatalog,
 } from "@/components/operations/shared";
 import { useSchool } from "@/lib/use-school";
 
@@ -31,7 +31,7 @@ const steps = [
 export default function StudentRegistration() {
   const school = useSchool();
   const options = useResource<
-    Pick<Catalog, "levels" | "departments"> & { photoAvailable: boolean }
+    Pick<PlacementCatalog, "levels" | "departments"> & { photoAvailable: boolean }
   >("/api/student/registration-options");
   const action = useAction();
   const [step, setStep] = useState(0);

@@ -1,12 +1,8 @@
 "use client";
 
-import {
-  useEffect,
-  useState,
-  type InputHTMLAttributes,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, inputClass, secondaryClass } from "@/lib/api";
+export { Field } from "@/components/form-field";
 
 export type Named = { _id: string; name: string; active: boolean; __v: number };
 export type Level = Named & { usesDepartments: boolean };
@@ -57,6 +53,15 @@ export type Placement = {
   levelId: string;
   armId: string;
   departmentId: string;
+};
+// Public registration options are already filtered to active records.
+type PlacementOption<T extends Named> = Omit<T, "active" | "__v"> & {
+  active?: boolean;
+};
+export type PlacementCatalog = {
+  levels: PlacementOption<Level>[];
+  arms: PlacementOption<Arm>[];
+  departments: PlacementOption<Department>[];
 };
 
 export function useResource<T>(path: string | null) {
@@ -173,18 +178,6 @@ export function Feedback({
   );
 }
 
-export function Field({
-  label,
-  ...props
-}: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className="grid gap-2 text-sm font-medium">
-      {label}
-      <input {...props} className={inputClass} />
-    </label>
-  );
-}
-
 export function Select({
   label,
   value,
@@ -228,7 +221,7 @@ export function PlacementFields({
   required = true,
   levelsName,
 }: {
-  catalog: Pick<Catalog, "levels" | "arms" | "departments">;
+  catalog: PlacementCatalog;
   value: Placement;
   update: (value: Placement) => void;
   includeArm?: boolean;
@@ -247,11 +240,11 @@ export function PlacementFields({
       >
         <option value="">Select level</option>
         {catalog.levels
-          .filter((item) => item.active || item._id === value.levelId)
+          .filter((item) => item.active !== false || item._id === value.levelId)
           .map((item) => (
             <option key={item._id} value={item._id}>
               {item.name}
-              {!item.active ? " (inactive)" : ""}
+              {item.active === false ? " (inactive)" : ""}
             </option>
           ))}
       </Select>
@@ -267,12 +260,12 @@ export function PlacementFields({
             .filter(
               (item) =>
                 item.levelId === value.levelId &&
-                (item.active || item._id === value.armId),
+                (item.active !== false || item._id === value.armId),
             )
             .map((item) => (
               <option key={item._id} value={item._id}>
                 {item.name}
-                {!item.active ? " (inactive)" : ""}
+                {item.active === false ? " (inactive)" : ""}
               </option>
             ))}
         </Select>
@@ -291,12 +284,12 @@ export function PlacementFields({
             .filter(
               (item) =>
                 item.levelIds.includes(value.levelId) &&
-                (item.active || item._id === value.departmentId),
+                (item.active !== false || item._id === value.departmentId),
             )
             .map((item) => (
               <option key={item._id} value={item._id}>
                 {item.name}
-                {!item.active ? " (inactive)" : ""}
+                {item.active === false ? " (inactive)" : ""}
               </option>
             ))}
         </Select>

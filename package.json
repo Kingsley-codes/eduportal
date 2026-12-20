@@ -12,6 +12,7 @@
     "verify": "pnpm lint && pnpm build && pnpm test:smoke"
   },
   "dependencies": {
+    "libphonenumber-js": "^1.13.19",
     "lucide-react": "1.89.0",
     "next": "16.5.1",
     "react": "19.3.1",

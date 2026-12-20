@@ -98,7 +98,6 @@ export default function SettingsPage() {
               type="tel"
               name="contactPhone"
               defaultValue={school.contactPhone}
-              maxLength={25}
             />
             <Field
               label="Address"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, buttonClass, inputClass } from "@/lib/api";
 import ThemeToggle from "@/components/theme-toggle";
+import { Field } from "@/components/form-field";
 
 export default function ParentSignup() {
   const router = useRouter();
@@ -114,41 +115,31 @@ export default function ParentSignup() {
                 required
               />
             </label>
-            <label className="grid gap-2 text-sm font-medium sm:col-span-2">
-              Phone number (optional)
-              <input
-                name="phone"
-                autoComplete="tel"
-                type="tel"
-                maxLength={25}
-                className={inputClass}
-              />
-            </label>
-            <label className="grid gap-2 text-sm font-medium sm:col-span-2">
-              Password
-              <input
-                name="password"
-                autoComplete="new-password"
-                type="password"
-                minLength={12}
-                className={inputClass}
-                required
-              />
-              <span className="text-xs text-muted">
-                Use at least 12 characters.
-              </span>
-            </label>
-            <label className="grid gap-2 text-sm font-medium sm:col-span-2">
-              Confirm password
-              <input
-                name="confirmation"
-                autoComplete="new-password"
-                type="password"
-                minLength={12}
-                className={inputClass}
-                required
-              />
-            </label>
+            <Field
+              label="Phone number (optional)"
+              name="phone"
+              type="tel"
+              fieldClassName="sm:col-span-2"
+            />
+            <Field
+              label="Password"
+              name="password"
+              autoComplete="new-password"
+              type="password"
+              minLength={12}
+              fieldClassName="sm:col-span-2"
+              hint="Use at least 12 characters."
+              required
+            />
+            <Field
+              label="Confirm password"
+              name="confirmation"
+              autoComplete="new-password"
+              type="password"
+              minLength={12}
+              fieldClassName="sm:col-span-2"
+              required
+            />
             <button disabled={busy} className={`${buttonClass} sm:col-span-2`}>
               {busy ? "Creating account…" : "Create account"}
             </button>

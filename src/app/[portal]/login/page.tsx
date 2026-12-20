@@ -2,9 +2,10 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter, notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { api, buttonClass, inputClass, type Category } from "@/lib/api";
 import ThemeToggle from "@/components/theme-toggle";
+import { Field } from "@/components/form-field";
 import { useSchool } from "@/lib/use-school";
 export default function Login({
   params,
@@ -16,7 +17,6 @@ export default function Login({
   const school = useSchool();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [show, setShow] = useState(false);
   if (!["teacher", "parent", "student", "admin"].includes(portal)) notFound();
   const category = portal as Category;
   const title = {
@@ -101,27 +101,14 @@ export default function Login({
                 placeholder="you@school.edu.ng"
               />
             </label>
-            <label className="block text-sm font-medium">
-              Password
-              <div className="relative mt-2">
-                <input
-                  name="password"
-                  type={show ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  className={`${inputClass} pr-12`}
-                  placeholder="Enter your password"
-                />
-                <button
-                  type="button"
-                  aria-label={show ? "Hide password" : "Show password"}
-                  onClick={() => setShow(!show)}
-                  className="absolute inset-y-0 right-0 px-3 text-muted"
-                >
-                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </label>
+            <Field
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              required
+            />
             <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
               <input
                 name="remember"

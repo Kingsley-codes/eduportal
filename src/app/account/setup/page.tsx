@@ -1,10 +1,11 @@
 ﻿"use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSchool } from "@/lib/use-school";
 import Skeleton, { FieldSkeleton } from "@/components/skeleton";
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Upload } from "lucide-react";
-import { api, inputClass, buttonClass, secondaryClass } from "@/lib/api";
+import { ArrowLeft, CheckCircle2, Upload } from "lucide-react";
+import { api, buttonClass, secondaryClass } from "@/lib/api";
+import { Field } from "@/components/form-field";
 type LinkInfo = {
   category: string;
   purpose: string;
@@ -12,47 +13,6 @@ type LinkInfo = {
   photoRequired: boolean;
   hasPhoto: boolean;
 };
-
-function PasswordField({ label, name }: { label: string; name: string }) {
-  const id = useId();
-  const [visible, setVisible] = useState(false);
-  const fieldName =
-    name === "confirm" ? "password confirmation" : "new password";
-
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-      </label>
-      <div className="relative mt-2">
-        <input
-          id={id}
-          type={visible ? "text" : "password"}
-          name={name}
-          autoComplete="new-password"
-          autoCapitalize="none"
-          spellCheck={false}
-          required
-          minLength={12}
-          className={`${inputClass} pr-12`}
-        />
-        <button
-          type="button"
-          aria-controls={id}
-          aria-label={`${visible ? "Hide" : "Show"} ${fieldName}`}
-          onClick={() => setVisible((value) => !value)}
-          className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-lg text-muted hover:text-foreground"
-        >
-          {visible ? (
-            <EyeOff size={18} aria-hidden="true" />
-          ) : (
-            <Eye size={18} aria-hidden="true" />
-          )}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export default function Setup() {
   const school = useSchool();
@@ -167,15 +127,12 @@ export default function Setup() {
               <form onSubmit={submit} className="space-y-5">
                 {info.photoRequired && (
                   <>
-                    <label className="block text-sm font-medium">
-                      Phone number
-                      <input
-                        name="phone"
-                        type="tel"
-                        required
-                        className={`mt-2 ${inputClass}`}
-                      />
-                    </label>
+                    <Field
+                      label="Phone number"
+                      name="phone"
+                      type="tel"
+                      required
+                    />
                     <label className="block text-sm font-medium">
                       <span className="flex items-center gap-2">
                         <Upload size={17} /> Profile photo{" "}
@@ -194,8 +151,22 @@ export default function Setup() {
                     </label>
                   </>
                 )}
-                <PasswordField label="New password" name="password" />
-                <PasswordField label="Confirm password" name="confirm" />
+                <Field
+                  label="New password"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  required
+                />
+                <Field
+                  label="Confirm password"
+                  name="confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  required
+                />
                 <button disabled={busy} className={`${buttonClass} w-full`}>
                   {busy ? "Saving your account…" : "Save password & continue"}
                 </button>

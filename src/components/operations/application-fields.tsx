@@ -69,7 +69,6 @@ export function PersonalFields({
         name="phone"
         type="tel"
         defaultValue={application?.phone}
-        maxLength={25}
       />
       <Field
         label="Date of birth (optional)"
@@ -78,13 +77,16 @@ export function PersonalFields({
         defaultValue={application?.dateOfBirth?.slice(0, 10)}
       />
       <label className="grid gap-2 text-sm font-medium">
-        Gender (optional)
+        Gender
         <select
           name="gender"
           defaultValue={application?.gender ?? ""}
           className={inputClass}
+          required={required}
         >
-          <option value="">Choose an option</option>
+          <option value="" disabled>
+            Choose an option
+          </option>
           <option value="female">Female</option>
           <option value="male">Male</option>
         </select>
@@ -134,7 +136,6 @@ export function ContactFields({
         name={`${prefix}-phone`}
         type="tel"
         defaultValue={contact?.phone}
-        maxLength={25}
         required={required}
       />
       <Field
