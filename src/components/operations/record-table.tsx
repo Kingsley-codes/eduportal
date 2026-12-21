@@ -139,7 +139,7 @@ export function RecordRow({
     >
       <th
         scope="row"
-        className="whitespace-nowrap px-4 py-2 text-left font-mono text-xs font-normal"
+        className="whitespace-nowrap px-4 py-2 text-left font-mono text-xs font-bold"
       >
         <button
           type="button"
