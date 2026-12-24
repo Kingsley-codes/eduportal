@@ -4,11 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePortal } from "@/components/portal-context";
 import Dialog from "@/components/dialog";
-import {
-  RecordDetails,
-  RecordRow,
-  recordReference,
-} from "@/components/operations/record-table";
+import { RecordDetails, RecordRow } from "@/components/operations/record-table";
 import StaffStatus from "@/app/admin/staff/staff-status";
 import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import { decimalNaira, naira, parseKobo } from "@/lib/money";
@@ -19,7 +15,6 @@ import {
   formGrid,
   Heading,
   Pagination,
-  PlacementFields,
   Select,
   send,
   SessionFields,
@@ -90,16 +85,14 @@ function FeeEditor({
   source?: Fee;
   revise?: boolean;
   close: () => void;
-  saved: () => void;
+  saved: (count: number) => void;
 }) {
   const action = useAction();
   const [sessionId, setSessionId] = useState(source?.sessionId ?? "");
   const [termId, setTermId] = useState(source?.termId ?? "");
-  const [placement, setPlacement] = useState({
-    levelId: source?.levelId ?? "",
-    armId: source?.armId ?? "",
-    departmentId: source?.departmentId ?? "",
-  });
+  const [levelIds, setLevelIds] = useState(source ? [source.levelId] : []);
+  const [armId, setArmId] = useState(source?.armId ?? "");
+  const [departmentId, setDepartmentId] = useState(source?.departmentId ?? "");
   const [lines, setLines] = useState(
     source?.items.map((item, index) => ({
       key: String(index),
@@ -109,6 +102,18 @@ function FeeEditor({
     })) ?? [{ key: "first", name: "", description: "", amount: "" }],
   );
   const isRevision = Boolean(revise || source?.replaces);
+  const levelId = levelIds.length === 1 ? levelIds[0] : "";
+  const level = catalog.levels.find(({ _id }) => _id === levelId);
+  const levels = catalog.levels.filter(
+    (item) => item.active || item._id === levelId,
+  );
+
+  function changeLevels(next: string[]) {
+    setLevelIds(next);
+    setDepartmentId("");
+    setArmId("");
+  }
+
   let total = 0;
   try {
     total = lines.reduce(
@@ -139,7 +144,9 @@ function FeeEditor({
         {
           sessionId,
           termId,
-          ...placement,
+          ...(levelIds.length > 1
+            ? { levelIds }
+            : { levelId, armId, departmentId }),
           items: lines.map(({ name, description, amount }) => ({
             name,
             description,
@@ -153,7 +160,7 @@ function FeeEditor({
               : {}),
         },
       );
-      saved();
+      saved(levelIds.length);
     });
   }
   const canSave = canEditTerm(catalog, sessionId, termId, isRevision);
@@ -185,43 +192,110 @@ function FeeEditor({
                 }}
                 required
               />
-              <PlacementFields
-                catalog={catalog}
-                value={placement}
-                update={(value) => {
-                  const arm = catalog.arms.find(
-                    ({ _id }) => _id === value.armId,
-                  );
-                  setPlacement(
-                    value.departmentId &&
-                      arm?.departmentId !== value.departmentId
-                      ? { ...value, armId: "" }
-                      : value,
-                  );
-                }}
-                includeArm={false}
-                departmentOptional
-              />
-              <Select
-                label="Class arm (optional)"
-                value={placement.armId}
-                onChange={(armId) => setPlacement({ ...placement, armId })}
-              >
-                <option value="">All class arms</option>
-                {catalog.arms
-                  .filter(
-                    (item) =>
-                      item.active &&
-                      item.levelId === placement.levelId &&
-                      (!placement.departmentId ||
-                        item.departmentId === placement.departmentId),
-                  )
-                  .map((item) => (
+              {source ? (
+                <Select
+                  label="Class level"
+                  value={levelId}
+                  onChange={(id) => changeLevels(id ? [id] : [])}
+                  required
+                >
+                  <option value="">Select level</option>
+                  {levels.map((item) => (
                     <option key={item._id} value={item._id}>
                       {item.name}
+                      {item.active ? "" : " (inactive)"}
                     </option>
                   ))}
-              </Select>
+                </Select>
+              ) : (
+                <fieldset className="space-y-2 rounded-lg border border-border p-3 sm:col-span-2">
+                  <legend className="px-2 text-sm font-medium">
+                    Class levels
+                  </legend>
+                  {levels.length ? (
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {levels.map(({ _id, name }) => (
+                        <label
+                          key={_id}
+                          className="flex items-center gap-2 text-sm"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={levelIds.includes(_id)}
+                            onChange={(event) =>
+                              changeLevels(
+                                event.target.checked
+                                  ? [...levelIds, _id]
+                                  : levelIds.filter((id) => id !== _id),
+                              )
+                            }
+                          />
+                          {name}
+                        </label>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted">
+                      No active class levels.
+                    </p>
+                  )}
+                  {levelIds.length > 1 && (
+                    <p className="text-sm text-muted">
+                      A draft will be created for each selected level, covering
+                      all class arms and departments.
+                    </p>
+                  )}
+                </fieldset>
+              )}
+              {level?.usesDepartments && (
+                <Select
+                  label="Department (optional)"
+                  value={departmentId}
+                  onChange={(id) => {
+                    setDepartmentId(id);
+                    if (
+                      id &&
+                      catalog.arms.find(({ _id }) => _id === armId)
+                        ?.departmentId !== id
+                    )
+                      setArmId("");
+                  }}
+                >
+                  <option value="">All departments</option>
+                  {catalog.departments
+                    .filter(
+                      (item) =>
+                        item.levelIds.includes(levelId) &&
+                        (item.active || item._id === departmentId),
+                    )
+                    .map((item) => (
+                      <option key={item._id} value={item._id}>
+                        {item.name}
+                      </option>
+                    ))}
+                </Select>
+              )}
+              {level && (
+                <Select
+                  label="Class arm (optional)"
+                  value={armId}
+                  onChange={setArmId}
+                >
+                  <option value="">All class arms</option>
+                  {catalog.arms
+                    .filter(
+                      (item) =>
+                        item.active &&
+                        item.levelId === levelId &&
+                        (!departmentId || item.departmentId === departmentId),
+                    )
+                    .map((item) => (
+                      <option key={item._id} value={item._id}>
+                        {item.name}
+                      </option>
+                    ))}
+                </Select>
+              )}
             </div>
           )}
           {lines.map((line, index) => (
@@ -315,8 +389,15 @@ function FeeEditor({
             <button type="button" className={secondaryClass} onClick={close}>
               Cancel
             </button>
-            <button className={buttonClass} disabled={action.busy || !canSave}>
-              {action.busy ? "Saving…" : "Save draft"}
+            <button
+              className={buttonClass}
+              disabled={action.busy || !canSave || !levelIds.length}
+            >
+              {action.busy
+                ? "Saving…"
+                : levelIds.length > 1
+                  ? "Save drafts"
+                  : "Save draft"}
             </button>
           </div>
         </form>
@@ -342,7 +423,7 @@ function FeeDetails({
 }) {
   const action = useAction();
   const [decision, setDecision] = useState<"submit" | "approve" | "reject">();
-  const [lineDetail, setLineDetail] = useState<{ line: FeeLine; id: string }>();
+  const [lineDetail, setLineDetail] = useState<FeeLine>();
   const session = catalog.sessions.find(
     (entry) => entry._id === item.sessionId,
   );
@@ -398,7 +479,6 @@ function FeeDetails({
           <table className={tableClass}>
             <thead className="bg-tint">
               <tr>
-                <th>Item ID</th>
                 <th>Item</th>
                 <th>Description</th>
                 <th>Amount</th>
@@ -406,32 +486,27 @@ function FeeDetails({
               </tr>
             </thead>
             <tbody>
-              {item.items.map((line, index) => {
-                const id = `${recordReference("FEE", item._id)}-${index + 1}`;
-                return (
-                  <RecordRow
-                    key={line.name}
-                    id={id}
-                    label={line.name}
-                    onView={() => setLineDetail({ line, id })}
-                  >
-                    <td>{line.name}</td>
-                    <td>{line.description || "—"}</td>
-                    <td>{naira(line.amountKobo)}</td>
-                  </RecordRow>
-                );
-              })}
+              {item.items.map((line) => (
+                <RecordRow
+                  key={line.name}
+                  heading={line.name}
+                  label={line.name}
+                  onView={() => setLineDetail(line)}
+                >
+                  <td>{line.description || "—"}</td>
+                  <td>{naira(line.amountKobo)}</td>
+                </RecordRow>
+              ))}
             </tbody>
           </table>
         </div>
         {lineDetail && (
           <RecordDetails
-            title={lineDetail.line.name}
+            title={lineDetail.name}
             close={() => setLineDetail(undefined)}
             fields={[
-              ["Item ID", lineDetail.id],
-              ["Amount", naira(lineDetail.line.amountKobo)],
-              ["Description", lineDetail.line.description || undefined],
+              ["Amount", naira(lineDetail.amountKobo)],
+              ["Description", lineDetail.description || undefined],
             ]}
           />
         )}
@@ -608,7 +683,6 @@ export default function FeesPage() {
               <table className={tableClass}>
                 <thead className="bg-tint">
                   <tr>
-                    <th>Fee ID</th>
                     <th>Class scope</th>
                     <th>Session and term</th>
                     <th>Total</th>
@@ -633,7 +707,7 @@ export default function FeesPage() {
                     return (
                       <RecordRow
                         key={item._id}
-                        id={recordReference("FEE", item._id)}
+                        heading={item.scopeLabel}
                         label={item.scopeLabel}
                         onView={() => setDetail(item)}
                         actions={
@@ -653,7 +727,6 @@ export default function FeesPage() {
                             : []
                         }
                       >
-                        <td className="font-medium">{item.scopeLabel}</td>
                         <td>
                           {session?.name} ·{" "}
                           {
@@ -700,7 +773,11 @@ export default function FeesPage() {
           source={editor.source}
           revise={editor.revise}
           close={() => setEditor(undefined)}
-          saved={() => refresh("Fee draft saved.")}
+          saved={(count) =>
+            refresh(
+              count === 1 ? "Fee draft saved." : `${count} fee drafts saved.`,
+            )
+          }
         />
       )}
     </div>

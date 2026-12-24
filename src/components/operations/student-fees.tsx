@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Dialog from "@/components/dialog";
-import { PersonName, RecordRow, recordReference } from "./record-table";
+import { PersonName, RecordRow } from "./record-table";
 import { secondaryClass } from "@/lib/api";
 import { naira } from "@/lib/money";
 import { Feedback, Heading, Select, tableClass, useResource } from "./shared";
@@ -47,7 +47,7 @@ export function AssessmentTable({
         <table className={tableClass}>
           <thead className="bg-tint">
             <tr>
-              <th>{showStudent ? "Student ID" : "Assessment ID"}</th>
+              {showStudent && <th>Student ID</th>}
               {showStudent && <th>Student</th>}
               <th>Session and term</th>
               <th>Class</th>
@@ -61,10 +61,13 @@ export function AssessmentTable({
                 key={item._id}
                 id={
                   showStudent
-                    ? (item.student?.StudentID ??
-                      item.student?.studentID ??
-                      recordReference("REC", item.studentId))
-                    : recordReference("FAS", item._id)
+                    ? (item.student?.StudentID ?? item.student?.studentID)
+                    : undefined
+                }
+                heading={
+                  showStudent
+                    ? undefined
+                    : `${item.sessionName} · ${item.termName}`
                 }
                 label={
                   item.student
@@ -85,9 +88,11 @@ export function AssessmentTable({
                     )}
                   </td>
                 )}
-                <td>
-                  {item.sessionName} · {item.termName}
-                </td>
+                {showStudent && (
+                  <td>
+                    {item.sessionName} · {item.termName}
+                  </td>
+                )}
                 <td>{item.className}</td>
                 <td>
                   {item.totalKobo === undefined
