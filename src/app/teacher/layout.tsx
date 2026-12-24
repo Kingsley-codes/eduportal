@@ -6,7 +6,7 @@ import type { SidebarLink } from "@/components/sidebar";
 
 const links: SidebarLink[] = [
   { href: "/teacher/dashboard", label: "Overview", icon: LayoutGrid },
-  { href: "/teacher/assignments", label: "My assignments", icon: BookOpen },
+  { href: "/teacher/assignments", label: "Teaching workspace", icon: BookOpen },
   { href: "/teacher/profile", label: "My profile", icon: UserRound },
 ];
 

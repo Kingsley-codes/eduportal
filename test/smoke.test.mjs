@@ -133,6 +133,7 @@ test("protected pages render skeletons for their own content", async () => {
     ["/admin/settings", "Loading dashboard"],
     ["/teacher/assignments", "Loading dashboard"],
     ["/student/fees", "Loading dashboard"],
+    ["/student/subjects", "Loading dashboard"],
     ["/parent/fees", "Loading dashboard"],
   ];
   for (const [path, label] of pages) {

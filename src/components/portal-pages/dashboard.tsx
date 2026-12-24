@@ -2,6 +2,7 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
+  BookOpen,
   Users,
   KeyRound,
   UserRound,
@@ -42,6 +43,12 @@ export default function Dashboard() {
           icon: Users,
         }]
       : []),
+    ...(category === "teacher" ? [{
+      href: "/teacher/assignments",
+      title: "Open your teaching workspace",
+      description: "Switch between your assigned classes and subjects, view rosters, and manage attendance.",
+      icon: BookOpen,
+    }] : []),
     {
       href: `/${category}/profile`,
       title: "Your school profile",

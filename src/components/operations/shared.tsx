@@ -65,7 +65,7 @@ export type PlacementCatalog = {
   departments: PlacementOption<Department>[];
 };
 
-export function useResource<T>(path: string | null) {
+export function useResource<T>(path: string | null, keepDataOnReload = false) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     path: string;
@@ -90,7 +90,8 @@ export function useResource<T>(path: string | null) {
   const current =
     state?.path === path && state.attempt === attempt ? state : undefined;
   return {
-    data: current?.data,
+    data:
+      keepDataOnReload && state?.path === path ? state.data : current?.data,
     error: current?.error,
     loading: Boolean(path && !current),
     reload: () => setAttempt((value) => value + 1),

@@ -24,6 +24,11 @@ type AuditEvent = {
   targetType?: string;
   targetId?: string;
   userId?: string;
+  teacher?: {
+    firstName: string;
+    lastName: string;
+    teacherID?: string;
+  };
   admin?: {
     _id: string;
     firstName: string;
@@ -35,6 +40,7 @@ type AuditEvent = {
 
 function actor(event: AuditEvent) {
   if (event.admin) return `${event.admin.firstName} ${event.admin.lastName}`;
+  if (event.teacher) return `${event.teacher.firstName} ${event.teacher.lastName}`;
   if (event.userId) return "Account holder";
   return "System";
 }
@@ -75,6 +81,7 @@ function EventDetail({ id, close }: { id: string; close: () => void }) {
                 <dd>
                   {actor(event)}
                   {event.admin?.adminID && ` · ${event.admin.adminID}`}
+                  {event.teacher?.teacherID && ` · ${event.teacher.teacherID}`}
                 </dd>
               </div>
               <div>
