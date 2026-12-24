@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useState } from "react";
 import Dialog from "@/components/dialog";
 import {
@@ -14,7 +15,6 @@ import {
   panel,
   PlacementFields,
   send,
-  tableClass,
   useAction,
   useResource,
   type Catalog,
@@ -168,53 +168,51 @@ export default function StudentPlacement({
                 : "All active students have a placement."}
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead className="bg-tint">
-                  <tr>
-                    <th scope="col">Student ID</th>
-                    <th scope="col">Student</th>
-                    <th scope="col">Class</th>
-                    <th scope="col">Missing</th>
-                    <th scope="col">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {students
-                    .slice((currentPage - 1) * pageSize, currentPage * pageSize)
-                    .map((item) => (
-                      <RecordRow
-                        key={item._id}
-                        id={
-                          item.StudentID ??
-                          item.studentID ??
-                          recordReference("REC", item._id)
-                        }
-                        label={`${item.firstName} ${item.lastName}`}
-                        onView={() => setSelected(item)}
-                        actions={[
-                          {
-                            label: "Assign placement",
-                            run: () => {
-                              setNotice("");
-                              setStudent(item);
-                            },
+            <ResponsiveTable label="Students missing placement">
+              <thead role="rowgroup" className="bg-tint">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Student ID</th>
+                  <th role="columnheader" scope="col">Student</th>
+                  <th role="columnheader" scope="col">Class</th>
+                  <th role="columnheader" scope="col">Missing</th>
+                  <th role="columnheader" scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {students
+                  .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                  .map((item) => (
+                    <RecordRow
+                      key={item._id}
+                      id={
+                        item.StudentID ??
+                        item.studentID ??
+                        recordReference("REC", item._id)
+                      }
+                      label={`${item.firstName} ${item.lastName}`}
+                      onView={() => setSelected(item)}
+                      actions={[
+                        {
+                          label: "Assign placement",
+                          run: () => {
+                            setNotice("");
+                            setStudent(item);
                           },
-                        ]}
-                      >
-                        <td>
-                          <PersonName
-                            name={`${item.firstName} ${item.lastName}`}
-                            email={item.email}
-                          />
-                        </td>
-                        <td>{item.class || "—"}</td>
-                        <td>{item.missing.join(", ")}</td>
-                      </RecordRow>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+                        },
+                      ]}
+                    >
+                      <TableCell label="Student">
+                        <PersonName
+                          name={`${item.firstName} ${item.lastName}`}
+                          email={item.email}
+                        />
+                      </TableCell>
+                      <TableCell label="Class">{item.class || "—"}</TableCell>
+                      <TableCell label="Missing">{item.missing.join(", ")}</TableCell>
+                    </RecordRow>
+                  ))}
+              </tbody>
+            </ResponsiveTable>
           )}
           {lastPage > 1 && (
             <div className="flex items-center gap-3 text-sm">

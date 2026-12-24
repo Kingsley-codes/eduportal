@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useState } from "react";
 import Dialog from "@/components/dialog";
 import { RecordRow } from "@/components/operations/record-table";
@@ -11,7 +12,6 @@ import {
   Heading,
   Pagination,
   Select,
-  tableClass,
   useResource,
   type Page,
 } from "@/components/operations/shared";
@@ -257,37 +257,35 @@ export default function AuditPage() {
         <Feedback error={options.error} retry={options.reload} />
         {events.data && (
           <>
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead className="bg-tint">
-                  <tr>
-                    <th>Event ID</th>
-                    <th>Action</th>
-                    <th>Actor</th>
-                    <th>Record</th>
-                    <th>Date and time</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {events.data.items.map((event) => (
-                    <RecordRow
-                      key={event._id}
-                      id={event.customId}
-                      label={event.action}
-                      onView={() => setSelected(event._id)}
-                    >
-                      <td className="font-medium capitalize">{event.action}</td>
-                      <td>{actor(event)}</td>
-                      <td>{event.targetType ?? "—"}</td>
-                      <td>
-                        <DateTime timestamp={event.timestamp} />
-                      </td>
-                    </RecordRow>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ResponsiveTable label="Audit events">
+              <thead role="rowgroup" className="bg-tint">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Event ID</th>
+                  <th role="columnheader" scope="col">Action</th>
+                  <th role="columnheader" scope="col">Actor</th>
+                  <th role="columnheader" scope="col">Record</th>
+                  <th role="columnheader" scope="col">Date and time</th>
+                  <th role="columnheader" scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {events.data.items.map((event) => (
+                  <RecordRow
+                    key={event._id}
+                    id={event.customId}
+                    label={event.action}
+                    onView={() => setSelected(event._id)}
+                  >
+                    <TableCell label="Action" className="font-medium capitalize">{event.action}</TableCell>
+                    <TableCell label="Actor">{actor(event)}</TableCell>
+                    <TableCell label="Record">{event.targetType ?? "—"}</TableCell>
+                    <TableCell label="Date and time">
+                      <DateTime timestamp={event.timestamp} />
+                    </TableCell>
+                  </RecordRow>
+                ))}
+              </tbody>
+            </ResponsiveTable>
             {!events.data.items.length && (
               <p className="p-4 text-sm text-muted">
                 No matching audit events.

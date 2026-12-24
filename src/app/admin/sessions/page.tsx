@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { usePortal } from "@/components/portal-context";
@@ -22,7 +23,6 @@ import {
   PlacementFields,
   Select,
   send,
-  tableClass,
   useAction,
   useResource,
   type AcademicSession,
@@ -499,74 +499,50 @@ function Progression({ catalog }: { catalog: Catalog }) {
         </p>
       )}
       {roster.data && (
-        <div className="overflow-x-auto">
-          <table className={tableClass}>
-            <thead className="bg-tint">
-              <tr>
-                <th>Student ID</th>
-                <th>Student</th>
-                <th>Class</th>
-                <th>Decision</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.slice((current - 1) * 25, current * 25).map((item) => (
-                <RecordRow
-                  key={item._id}
-                  id={
-                    item.StudentID ??
-                    item.studentID ??
-                    recordReference("REC", item._id)
-                  }
-                  label={`${item.firstName} ${item.lastName}`}
-                  onView={() => setSelected(item)}
-                  actions={[
-                    {
-                      label: item.enrollment
-                        ? "Record decision"
-                        : "Place student",
-                      run: () => setStudent(item),
-                    },
-                  ]}
-                >
-                  <td>
-                    <PersonName
-                      name={`${item.firstName} ${item.lastName}`}
-                      email={item.email}
-                    />
-                  </td>
-                  <td>{item.enrollment?.className ?? "Unplaced"}</td>
-                  <td className="capitalize">
-                    {item.enrollment?.promotion?.decision ?? "—"}
-                  </td>
-                </RecordRow>
-              ))}
-            </tbody>
-          </table>
-          {!filtered.length && (
-            <p className="p-4 text-sm text-muted">No matching students.</p>
-          )}
-          {filtered.length > 25 && (
-            <div className="flex items-center gap-3 border-t border-border p-3 text-sm">
-              <button
-                className={secondaryClass}
-                disabled={current <= 1}
-                onClick={() => setPage(current - 1)}
+        <ResponsiveTable label="Enrollment roster">
+          <thead role="rowgroup" className="bg-tint">
+            <tr role="row">
+              <th role="columnheader" scope="col">Student ID</th>
+              <th role="columnheader" scope="col">Student</th>
+              <th role="columnheader" scope="col">Class</th>
+              <th role="columnheader" scope="col">Decision</th>
+              <th role="columnheader" scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {filtered.slice((current - 1) * 25, current * 25).map((item) => (
+              <RecordRow
+                key={item._id}
+                id={
+                  item.StudentID ??
+                  item.studentID ??
+                  recordReference("REC", item._id)
+                }
+                label={`${item.firstName} ${item.lastName}`}
+                onView={() => setSelected(item)}
+                actions={[
+                  {
+                    label: item.enrollment
+                      ? "Record decision"
+                      : "Place student",
+                    run: () => setStudent(item),
+                  },
+                ]}
               >
-                Previous
-              </button>
-              Page {current}
-              <button
-                className={secondaryClass}
-                disabled={current * 25 >= filtered.length}
-                onClick={() => setPage(current + 1)}
-              >
-                Next
-              </button>
-            </div>
-          )}
-        </div>
+                <TableCell label="Student">
+                  <PersonName
+                    name={`${item.firstName} ${item.lastName}`}
+                    email={item.email}
+                  />
+                </TableCell>
+                <TableCell label="Class">{item.enrollment?.className ?? "Unplaced"}</TableCell>
+                <TableCell label="Decision" className="capitalize">
+                  {item.enrollment?.promotion?.decision ?? "—"}
+                </TableCell>
+              </RecordRow>
+            ))}
+          </tbody>
+        </ResponsiveTable>
       )}
       {selected && (
         <RecordDetails
@@ -696,43 +672,41 @@ function Rollover({
               </ul>
             )}
             {plan.moves.length > 0 && (
-              <div className="max-h-80 overflow-auto rounded-lg border border-border">
-                <table className={tableClass}>
-                  <thead className="sticky top-0 bg-tint">
-                    <tr>
-                      <th>Student ID</th>
-                      <th>Student</th>
-                      <th>Current class</th>
-                      <th>Next class</th>
-                      <th>Decision</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {plan.moves.map((move) => (
-                      <RecordRow
-                        key={move.studentId}
-                        id={
-                          move.studentCode ??
-                          recordReference("REC", move.studentId)
-                        }
-                        label={move.name}
-                        onView={() => setMoveDetails(move)}
-                      >
-                        <td>
-                          <PersonName name={move.name} email={move.email} />
-                        </td>
-                        <td>{move.fromClass}</td>
-                        <td>
-                          {move.className}
-                          {move.departmentName && ` / ${move.departmentName}`}
-                        </td>
-                        <td className="capitalize">{move.decision}</td>
-                      </RecordRow>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ResponsiveTable label="Planned student moves" className="max-h-80 overflow-auto rounded-lg border border-border">
+                <thead role="rowgroup" className="sticky top-0 bg-tint">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">Student ID</th>
+                    <th role="columnheader" scope="col">Student</th>
+                    <th role="columnheader" scope="col">Current class</th>
+                    <th role="columnheader" scope="col">Next class</th>
+                    <th role="columnheader" scope="col">Decision</th>
+                    <th role="columnheader" scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {plan.moves.map((move) => (
+                    <RecordRow
+                      key={move.studentId}
+                      id={
+                        move.studentCode ??
+                        recordReference("REC", move.studentId)
+                      }
+                      label={move.name}
+                      onView={() => setMoveDetails(move)}
+                    >
+                      <TableCell label="Student">
+                        <PersonName name={move.name} email={move.email} />
+                      </TableCell>
+                      <TableCell label="Current class">{move.fromClass}</TableCell>
+                      <TableCell label="Next class">
+                        {move.className}
+                        {move.departmentName && ` / ${move.departmentName}`}
+                      </TableCell>
+                      <TableCell label="Decision" className="capitalize">{move.decision}</TableCell>
+                    </RecordRow>
+                  ))}
+                </tbody>
+              </ResponsiveTable>
             )}
             {moveDetails && (
               <RecordDetails

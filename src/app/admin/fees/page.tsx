@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePortal } from "@/components/portal-context";
@@ -18,7 +19,6 @@ import {
   Select,
   send,
   SessionFields,
-  tableClass,
   useAction,
   useResource,
   type Catalog,
@@ -475,31 +475,29 @@ function FeeDetails({
             </button>
           </div>
         </header>
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className={tableClass}>
-            <thead className="bg-tint">
-              <tr>
-                <th>Item</th>
-                <th>Description</th>
-                <th>Amount</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {item.items.map((line) => (
-                <RecordRow
-                  key={line.name}
-                  heading={line.name}
-                  label={line.name}
-                  onView={() => setLineDetail(line)}
-                >
-                  <td>{line.description || "—"}</td>
-                  <td>{naira(line.amountKobo)}</td>
-                </RecordRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ResponsiveTable label="Fee items" className="rounded-lg border border-border">
+          <thead role="rowgroup" className="bg-tint">
+            <tr role="row">
+              <th role="columnheader" scope="col">Item</th>
+              <th role="columnheader" scope="col">Description</th>
+              <th role="columnheader" scope="col">Amount</th>
+              <th role="columnheader" scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {item.items.map((line) => (
+              <RecordRow
+                key={line.name}
+                heading={line.name}
+                label={line.name}
+                onView={() => setLineDetail(line)}
+              >
+                <TableCell label="Description">{line.description || "—"}</TableCell>
+                <TableCell label="Amount">{naira(line.amountKobo)}</TableCell>
+              </RecordRow>
+            ))}
+          </tbody>
+        </ResponsiveTable>
         {lineDetail && (
           <RecordDetails
             title={lineDetail.name}
@@ -679,72 +677,70 @@ export default function FeesPage() {
         </div>
         {fees.data && (
           <>
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead className="bg-tint">
-                  <tr>
-                    <th>Class scope</th>
-                    <th>Session and term</th>
-                    <th>Total</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fees.data.items.map((item) => {
-                    const session = catalog.data?.sessions.find(
-                      (entry) => entry._id === item.sessionId,
+            <ResponsiveTable label="Fee structures">
+              <thead role="rowgroup" className="bg-tint">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Class scope</th>
+                  <th role="columnheader" scope="col">Session and term</th>
+                  <th role="columnheader" scope="col">Total</th>
+                  <th role="columnheader" scope="col">Status</th>
+                  <th role="columnheader" scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {fees.data.items.map((item) => {
+                  const session = catalog.data?.sessions.find(
+                    (entry) => entry._id === item.sessionId,
+                  );
+                  const revise = item.status === "approved";
+                  const editable =
+                    catalog.data &&
+                    canEditTerm(
+                      catalog.data,
+                      item.sessionId,
+                      item.termId,
+                      revise || Boolean(item.replaces),
                     );
-                    const revise = item.status === "approved";
-                    const editable =
-                      catalog.data &&
-                      canEditTerm(
-                        catalog.data,
-                        item.sessionId,
-                        item.termId,
-                        revise || Boolean(item.replaces),
-                      );
-                    return (
-                      <RecordRow
-                        key={item._id}
-                        heading={item.scopeLabel}
-                        label={item.scopeLabel}
-                        onView={() => setDetail(item)}
-                        actions={
-                          editable &&
-                          (revise ||
-                            item.status === "draft" ||
-                            item.status === "rejected")
-                            ? [
-                                {
-                                  label: revise
-                                    ? "Create revision"
-                                    : "Edit draft",
-                                  run: () =>
-                                    setEditor({ source: item, revise }),
-                                },
-                              ]
-                            : []
+                  return (
+                    <RecordRow
+                      key={item._id}
+                      heading={item.scopeLabel}
+                      label={item.scopeLabel}
+                      onView={() => setDetail(item)}
+                      actions={
+                        editable &&
+                        (revise ||
+                          item.status === "draft" ||
+                          item.status === "rejected")
+                          ? [
+                              {
+                                label: revise
+                                  ? "Create revision"
+                                  : "Edit draft",
+                                run: () =>
+                                  setEditor({ source: item, revise }),
+                              },
+                            ]
+                          : []
+                      }
+                    >
+                      <TableCell label="Session and term">
+                        {session?.name} ·{" "}
+                        {
+                          session?.terms.find(
+                            (entry) => entry._id === item.termId,
+                          )?.name
                         }
-                      >
-                        <td>
-                          {session?.name} ·{" "}
-                          {
-                            session?.terms.find(
-                              (entry) => entry._id === item.termId,
-                            )?.name
-                          }
-                        </td>
-                        <td>{naira(item.totalKobo)}</td>
-                        <td>
-                          <StaffStatus status={item.status} />
-                        </td>
-                      </RecordRow>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                      </TableCell>
+                      <TableCell label="Total">{naira(item.totalKobo)}</TableCell>
+                      <TableCell label="Status">
+                        <StaffStatus status={item.status} />
+                      </TableCell>
+                    </RecordRow>
+                  );
+                })}
+              </tbody>
+            </ResponsiveTable>
             {!fees.data.items.length && (
               <p className="p-4 text-sm text-muted">
                 No matching fee structures.

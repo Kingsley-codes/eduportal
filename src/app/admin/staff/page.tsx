@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Dialog from "@/components/dialog";
 import AccountStatusDialog from "@/components/operations/account-status-dialog";
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import {
   PersonName,
   RecordRow,
@@ -242,20 +243,20 @@ export default function Staff() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div>
             {!data && (
               <p role="status" className="sr-only">
                 Loading staff directory
               </p>
             )}
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-background text-xs text-muted">
-                <tr>
-                  <th className="px-5 py-4 font-medium">Staff ID</th>
-                  <th className="px-5 py-4 font-medium">Staff member</th>
-                  <th className="px-5 py-4 font-medium">Role</th>
-                  <th className="px-5 py-4 font-medium">Status</th>
-                  <th
+            <ResponsiveTable label="Staff directory">
+              <thead role="rowgroup" className="border-b border-border bg-background text-xs text-muted">
+                <tr role="row">
+                  <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Staff ID</th>
+                  <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Staff member</th>
+                  <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Role</th>
+                  <th role="columnheader" scope="col" className="px-5 py-4 font-medium">Status</th>
+                  <th role="columnheader"
                     scope="col"
                     className="w-px px-5 py-4 text-center font-medium"
                   >
@@ -266,7 +267,7 @@ export default function Staff() {
               {!data ? (
                 <StaffRowsSkeleton />
               ) : (
-                <tbody className="divide-y divide-border">
+                <tbody role="rowgroup" className="divide-y divide-border">
                   {data.items.map((person) => (
                     <RecordRow
                       key={person._id}
@@ -285,23 +286,23 @@ export default function Staff() {
                         run: () => setSelectedStaff({ person, action }),
                       }))}
                     >
-                      <td className="px-5 py-4">
+                      <TableCell label="Staff member">
                         <PersonName
                           name={`${person.firstName} ${person.lastName}`}
                           email={person.email}
                         />
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-4 text-muted">
+                      </TableCell>
+                      <TableCell label="Role" className="text-muted">
                         {roleLabel(person.role)}
-                      </td>
-                      <td className="px-5 py-4">
+                      </TableCell>
+                      <TableCell label="Status">
                         <StaffStatus status={person.status} />
-                      </td>
+                      </TableCell>
                     </RecordRow>
                   ))}
                 </tbody>
               )}
-            </table>
+            </ResponsiveTable>
           </div>
         )}
         {data ? (

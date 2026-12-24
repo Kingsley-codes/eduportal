@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useState, type FormEvent } from "react";
 import { usePortal } from "@/components/portal-context";
 import Dialog from "@/components/dialog";
@@ -19,7 +20,6 @@ import {
   Select,
   SessionFields,
   send,
-  tableClass,
   useAction,
   useResource,
   type Arm,
@@ -504,57 +504,48 @@ function Assignments({ catalog }: { catalog: Catalog }) {
           retry={rows.reload}
         />
         {visibleRows && (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <thead className="bg-tint">
-                <tr>
-                  <th>Teacher ID</th>
-                  <th>Teacher</th>
-                  <th>Class</th>
-                  <th>Responsibility</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map((row) => (
-                  <RecordRow
-                    key={row._id}
-                    id={row.teacherID}
-                    label={`${row.teacherName}, ${row.className}`}
-                    onView={() => setSelected(row)}
-                    actions={
-                      row.current && !historical
-                        ? [
-                            {
-                              label: "End assignment",
-                              run: () => setConfirm(row),
-                            },
-                          ]
-                        : []
-                    }
-                  >
-                    <td>
-                      <PersonName
-                        name={row.teacherName}
-                        email={row.teacherEmail}
-                      />
-                    </td>
-                    <td>{row.className}</td>
-                    <td>{row.subjectName ?? "Class teacher"}</td>
-                    <td>{row.current ? "Current" : "Ended"}</td>
-                  </RecordRow>
-                ))}
-              </tbody>
-            </table>
-            {!visibleRows.length && (
-              <p className="p-4 text-sm text-muted">
-                {teacherSearch.trim() || classFilter || responsibilityFilter
-                  ? "No assignments match these filters."
-                  : "No assignments for this term."}
-              </p>
-            )}
-          </div>
+          <ResponsiveTable label="Teaching assignments">
+            <thead role="rowgroup" className="bg-tint">
+              <tr role="row">
+                <th role="columnheader" scope="col">Teacher ID</th>
+                <th role="columnheader" scope="col">Teacher</th>
+                <th role="columnheader" scope="col">Class</th>
+                <th role="columnheader" scope="col">Responsibility</th>
+                <th role="columnheader" scope="col">Status</th>
+                <th role="columnheader" scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {visibleRows.map((row) => (
+                <RecordRow
+                  key={row._id}
+                  id={row.teacherID}
+                  label={`${row.teacherName}, ${row.className}`}
+                  onView={() => setSelected(row)}
+                  actions={
+                    row.current && !historical
+                      ? [
+                          {
+                            label: "End assignment",
+                            run: () => setConfirm(row),
+                          },
+                        ]
+                      : []
+                  }
+                >
+                  <TableCell label="Teacher">
+                    <PersonName
+                      name={row.teacherName}
+                      email={row.teacherEmail}
+                    />
+                  </TableCell>
+                  <TableCell label="Class">{row.className}</TableCell>
+                  <TableCell label="Responsibility">{row.subjectName ?? "Class teacher"}</TableCell>
+                  <TableCell label="Status">{row.current ? "Current" : "Ended"}</TableCell>
+                </RecordRow>
+              ))}
+            </tbody>
+          </ResponsiveTable>
         )}
       </section>
       {selected && (
@@ -746,51 +737,44 @@ export default function AcademicsPage() {
             <Assignments catalog={catalog.data} />
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-                <table className={tableClass}>
-                  <thead className="bg-tint">
-                    <tr>
-                      {section === "subjects" && <th>Subject code</th>}
-                      <th>Name</th>
-                      {section !== "subjects" && <th>Configuration</th>}
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entries.map((item) => (
-                      <RecordRow
-                        key={item._id}
-                        id={"code" in item ? item.code : undefined}
-                        heading={"code" in item ? undefined : item.name}
-                        label={item.name}
-                        onView={() => setSelected(item)}
-                        actions={[
-                          { label: "Edit", run: () => setEdit(item) },
-                          { label: "Delete", run: () => setDeleting(item) },
-                        ]}
-                      >
-                        {"code" in item && (
-                          <td className="font-medium">{item.name}</td>
-                        )}
-                        {section !== "subjects" && (
-                          <td>{extra(item) || "—"}</td>
-                        )}
-                        <td>
-                          <StaffStatus
-                            status={item.active ? "active" : "inactive"}
-                          />
-                        </td>
-                      </RecordRow>
-                    ))}
-                  </tbody>
-                </table>
-                {!entries.length && (
-                  <p className="p-4 text-sm text-muted">
-                    No {labels[section].toLowerCase()} configured.
-                  </p>
-                )}
-              </div>
+              <ResponsiveTable label={section} className="rounded-xl border border-border bg-surface">
+                <thead role="rowgroup" className="bg-tint">
+                  <tr role="row">
+                    {section === "subjects" && <th role="columnheader" scope="col">Subject code</th>}
+                    <th role="columnheader" scope="col">Name</th>
+                    {section !== "subjects" && <th role="columnheader" scope="col">Configuration</th>}
+                    <th role="columnheader" scope="col">Status</th>
+                    <th role="columnheader" scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {entries.map((item) => (
+                    <RecordRow
+                      key={item._id}
+                      id={"code" in item ? item.code : undefined}
+                      heading={"code" in item ? undefined : item.name}
+                      label={item.name}
+                      onView={() => setSelected(item)}
+                      actions={[
+                        { label: "Edit", run: () => setEdit(item) },
+                        { label: "Delete", run: () => setDeleting(item) },
+                      ]}
+                    >
+                      {"code" in item && (
+                        <TableCell label="Name" className="font-medium">{item.name}</TableCell>
+                      )}
+                      {section !== "subjects" && (
+                        <TableCell label="Configuration">{extra(item) || "—"}</TableCell>
+                      )}
+                      <TableCell label="Status">
+                        <StaffStatus
+                          status={item.active ? "active" : "inactive"}
+                        />
+                      </TableCell>
+                    </RecordRow>
+                  ))}
+                </tbody>
+              </ResponsiveTable>
               {selected && (
                 <RecordDetails
                   title={selected.name}

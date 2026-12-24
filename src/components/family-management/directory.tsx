@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Search } from "lucide-react";
 import { usePortal } from "@/components/portal-context";
@@ -331,83 +332,82 @@ export default function FamilyDirectory({
             <p role="status" className="sr-only">
               Loading {title.toLowerCase()}
             </p>
-            <StaffRowsSkeleton />
+            <ResponsiveTable>
+              <StaffRowsSkeleton />
+            </ResponsiveTable>
           </>
         )}
         {data && (
           <>
             {data.items.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <caption className="sr-only">{title} directory</caption>
-                  <thead className="bg-tint text-xs text-muted">
-                    <tr>
-                      <th scope="col" className="px-4 py-3">
-                        {parents ? "Parent ID" : "Student ID"}
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        {parents ? "Parent" : "Student"}
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        Status
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        {parents ? "Pending links" : "Class"}
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {data.items.map((person) => {
-                      const name = `${person.firstName} ${person.lastName}`;
-                      return (
-                        <RecordRow
-                          key={person._id}
-                          id={
-                            person[accountIdFields[category]] ??
-                            recordReference("REC", person._id)
-                          }
-                          label={name}
-                          onView={() => setSelected({ person })}
-                          actions={statusActions
-                            .filter(
-                              (action) =>
-                                isStatusActionAvailable(
-                                  person.status,
-                                  action.status,
-                                ) ||
-                                (action.status === "active" &&
-                                  person.canActivate),
-                            )
-                            .map((action) => ({
-                              label: action.label,
-                              run: () => setSelected({ person, action }),
-                            }))}
-                        >
-                          <td className="px-4 py-3">
-                            <PersonName name={name} email={person.email} />
-                          </td>
-                          <td className="px-4 py-3">
-                            <StaffStatus status={person.status} />
-                          </td>
-                          <td className="px-4 py-3">
-                            {parents
-                              ? person.pendingCount || "—"
-                              : (person.class ?? "—")}
-                            {!parents && person.department && (
-                              <div className="mt-1 text-xs text-muted">
-                                {person.department}
-                              </div>
-                            )}
-                          </td>
-                        </RecordRow>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <ResponsiveTable label={`${title} directory`}>
+                <thead role="rowgroup" className="bg-tint text-xs text-muted">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="px-4 py-3">
+                      {parents ? "Parent ID" : "Student ID"}
+                    </th>
+                    <th role="columnheader" scope="col" className="px-4 py-3">
+                      {parents ? "Parent" : "Student"}
+                    </th>
+                    <th role="columnheader" scope="col" className="px-4 py-3">
+                      Status
+                    </th>
+                    <th role="columnheader" scope="col" className="px-4 py-3">
+                      {parents ? "Pending links" : "Class"}
+                    </th>
+                    <th role="columnheader" scope="col" className="px-4 py-3">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup" className="divide-y divide-border">
+                  {data.items.map((person) => {
+                    const name = `${person.firstName} ${person.lastName}`;
+                    return (
+                      <RecordRow
+                        key={person._id}
+                        id={
+                          person[accountIdFields[category]] ??
+                          recordReference("REC", person._id)
+                        }
+                        label={name}
+                        onView={() => setSelected({ person })}
+                        actions={statusActions
+                          .filter(
+                            (action) =>
+                              isStatusActionAvailable(
+                                person.status,
+                                action.status,
+                              ) ||
+                              (action.status === "active" &&
+                                person.canActivate),
+                          )
+                          .map((action) => ({
+                            label: action.label,
+                            run: () => setSelected({ person, action }),
+                          }))}
+                      >
+                        <TableCell label={parents ? "Parent" : "Student"}>
+                          <PersonName name={name} email={person.email} />
+                        </TableCell>
+                        <TableCell label="Status">
+                          <StaffStatus status={person.status} />
+                        </TableCell>
+                        <TableCell label={parents ? "Pending links" : "Class"}>
+                          {parents
+                            ? person.pendingCount || "—"
+                            : (person.class ?? "—")}
+                          {!parents && person.department && (
+                            <div className="mt-1 text-xs text-muted">
+                              {person.department}
+                            </div>
+                          )}
+                        </TableCell>
+                      </RecordRow>
+                    );
+                  })}
+                </tbody>
+              </ResponsiveTable>
             ) : (
               <p className="p-7 text-center text-sm text-muted">
                 {pending

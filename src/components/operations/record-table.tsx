@@ -77,7 +77,7 @@ function RowActions({
           event.preventDefault();
           toggleMenu();
         }}
-        className="inline-flex size-10 items-center justify-center rounded-lg text-muted hover:bg-tint hover:text-foreground"
+        className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-tint hover:text-foreground"
       >
         <EllipsisVertical size={19} aria-hidden="true" />
       </button>
@@ -102,7 +102,7 @@ function RowActions({
               trigger.current?.focus();
               run();
             }}
-            className="block min-h-9 w-full rounded-md px-3 py-2 text-left text-sm enabled:hover:bg-tint disabled:opacity-50"
+            className="block min-h-11 w-full rounded-md px-3 py-2 text-left text-sm enabled:hover:bg-tint disabled:opacity-50"
           >
             {label}
           </button>
@@ -129,6 +129,7 @@ export function RecordRow({
 }) {
   return (
     <tr
+      role="row"
       className="cursor-pointer hover:bg-tint/50"
       onClick={(event) => {
         if (
@@ -140,11 +141,12 @@ export function RecordRow({
       }}
     >
       <th
+        role="rowheader"
         scope="row"
         className={
           heading === undefined
-            ? "whitespace-nowrap px-4 py-2 text-left font-mono text-xs font-bold"
-            : "px-4 py-2 text-left font-medium"
+            ? "text-left font-mono text-xs font-bold"
+            : "text-left font-medium"
         }
       >
         <button
@@ -152,13 +154,13 @@ export function RecordRow({
           aria-haspopup="dialog"
           aria-label={`View details for ${label}${id ? `, ${id}` : ""}`}
           onClick={onView}
-          className="min-h-10 text-left hover:underline"
+          className="min-h-11 text-left hover:underline"
         >
           {heading ?? id ?? "—"}
         </button>
       </th>
       {children}
-      <td className="w-px px-4 py-2 text-right">
+      <td role="cell" className="record-table-actions text-right">
         <RowActions
           label={label}
           actions={[{ label: "View details", run: onView }, ...actions]}

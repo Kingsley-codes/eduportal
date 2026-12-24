@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useState, type FormEvent } from "react";
 import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import {
@@ -8,7 +9,6 @@ import {
   Select,
   panel,
   send,
-  tableClass,
   useAction,
   useResource,
 } from "@/components/operations/shared";
@@ -173,37 +173,41 @@ function BulkSelections({
   return (
     <form className={`${panel} space-y-4`} onSubmit={submit}>
       <h2 className="text-lg font-semibold">Student subject selections</h2>
+      {optional.length > 0 && roster.length > 0 && (
+        <label className="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            className="size-5 accent-primary"
+            checked={students.length === roster.length}
+            onChange={(event) => {
+              setStudents(
+                event.target.checked
+                  ? roster.map(({ enrollmentId }) => enrollmentId)
+                  : [],
+              );
+              dirty(true);
+            }}
+          />
+          Select all students
+        </label>
+      )}
       {roster.length ? (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className={tableClass}>
-            <thead className="bg-tint">
-              <tr>
+        <ResponsiveTable label="Student subject selections" className="rounded-lg border border-border">
+          <thead role="rowgroup" className="bg-tint">
+            <tr role="row">
+              {optional.length > 0 && (
+                <th role="columnheader" scope="col">Select student</th>
+              )}
+              <th role="columnheader" scope="col">Student</th>
+              <th role="columnheader" scope="col">Subjects</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {roster.map((student) => (
+              <tr role="row" key={student.enrollmentId}>
                 {optional.length > 0 && (
-                  <th>
-                    <input
-                      type="checkbox"
-                      aria-label="Select all students"
-                      checked={students.length === roster.length}
-                      onChange={(event) => {
-                        setStudents(
-                          event.target.checked
-                            ? roster.map(({ enrollmentId }) => enrollmentId)
-                            : [],
-                        );
-                        dirty(true);
-                      }}
-                    />
-                  </th>
-                )}
-                <th scope="col">Student</th>
-                <th scope="col">Subjects</th>
-              </tr>
-            </thead>
-            <tbody>
-              {roster.map((student) => (
-                <tr key={student.enrollmentId}>
-                  {optional.length > 0 && (
-                    <td>
+                  <TableCell label="Select student" className="table-selection">
+                    <label className="inline-flex min-h-11 min-w-11 items-center">
                       <input
                         type="checkbox"
                         aria-label={`Select ${student.name}`}
@@ -218,25 +222,26 @@ function BulkSelections({
                           );
                           dirty(true);
                         }}
+                        className="size-5 accent-primary"
                       />
-                    </td>
-                  )}
-                  <th scope="row" className="font-medium">
-                    {student.name}
-                  </th>
-                  <td className="whitespace-normal">
-                    {offerings
-                      .filter(({ subjectId }) =>
-                        student.subjectIds.includes(subjectId),
-                      )
-                      .map(({ name }) => name)
-                      .join(", ") || "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </label>
+                  </TableCell>
+                )}
+                <th role="rowheader" scope="row" className="font-medium">
+                  {student.name}
+                </th>
+                <TableCell label="Subjects" className="whitespace-normal">
+                  {offerings
+                    .filter(({ subjectId }) =>
+                      student.subjectIds.includes(subjectId),
+                    )
+                    .map(({ name }) => name)
+                    .join(", ") || "—"}
+                </TableCell>
+              </tr>
+            ))}
+          </tbody>
+        </ResponsiveTable>
       ) : (
         <p className="text-sm text-muted">
           No students are enrolled in this class.

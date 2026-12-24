@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useState, type FormEvent } from "react";
 import Dialog from "@/components/dialog";
 import { buttonClass, secondaryClass } from "@/lib/api";
@@ -9,7 +10,6 @@ import {
   Select,
   panel,
   send,
-  tableClass,
   useAction,
   useResource,
 } from "@/components/operations/shared";
@@ -78,51 +78,49 @@ export function TeacherRelationships({
         notice={notice}
       />
       {resource.data?.length ? (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className={tableClass}>
-            <thead className="bg-tint">
-              <tr>
-                <th>Student</th>
-                <th>Parent or guardian</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {resource.data.map((item) => (
-                <tr key={`${item.parentId}-${item.studentId}-${item.status}`}>
-                  <th scope="row" className="font-medium">
-                    {name(item.studentId)}
-                  </th>
-                  <td>
-                    {item.name}
-                    <div className="text-xs text-muted">{item.email}</div>
-                  </td>
-                  <td>
-                    <span
-                      className={`rounded-md px-2 py-1 text-xs font-medium ${item.status === "pending" ? "bg-tint" : "bg-tint text-primary"}`}
+        <ResponsiveTable label="Family links" className="rounded-lg border border-border">
+          <thead role="rowgroup" className="bg-tint">
+            <tr role="row">
+              <th role="columnheader" scope="col">Student</th>
+              <th role="columnheader" scope="col">Parent or guardian</th>
+              <th role="columnheader" scope="col">Status</th>
+              <th role="columnheader" scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {resource.data.map((item) => (
+              <tr role="row" key={`${item.parentId}-${item.studentId}-${item.status}`}>
+                <th role="rowheader" scope="row" className="font-medium">
+                  {name(item.studentId)}
+                </th>
+                <TableCell label="Parent or guardian">
+                  {item.name}
+                  <div className="text-xs text-muted">{item.email}</div>
+                </TableCell>
+                <TableCell label="Status">
+                  <span
+                    className={`rounded-md px-2 py-1 text-xs font-medium ${item.status === "pending" ? "bg-tint" : "bg-tint text-primary"}`}
+                  >
+                    {item.status === "pending"
+                      ? "Pending verification"
+                      : "Approved"}
+                  </span>
+                </TableCell>
+                <TableCell label="Action">
+                  {item.status === "pending" && (
+                    <button
+                      type="button"
+                      className={secondaryClass}
+                      onClick={() => setSelected(item)}
                     >
-                      {item.status === "pending"
-                        ? "Pending verification"
-                        : "Approved"}
-                    </span>
-                  </td>
-                  <td>
-                    {item.status === "pending" && (
-                      <button
-                        type="button"
-                        className={secondaryClass}
-                        onClick={() => setSelected(item)}
-                      >
-                        Review
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      Review
+                    </button>
+                  )}
+                </TableCell>
+              </tr>
+            ))}
+          </tbody>
+        </ResponsiveTable>
       ) : (
         resource.data && (
           <p className="text-sm text-muted">

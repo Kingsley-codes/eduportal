@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useState, type FormEvent } from "react";
 import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import {
@@ -7,7 +8,6 @@ import {
   Field,
   panel,
   send,
-  tableClass,
   useAction,
   useResource,
 } from "@/components/operations/shared";
@@ -114,54 +114,53 @@ function Register({
       )}
       {(data.eligible || data.version > 0) &&
         (data.entries.length ? (
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className={tableClass}>
-              <thead className="bg-tint">
-                <tr>
-                  <th scope="col">Student</th>
-                  <th scope="col">Attendance</th>
+          <ResponsiveTable label="Attendance register" className="rounded-lg border border-border">
+            <thead role="rowgroup" className="bg-tint">
+              <tr role="row">
+                <th role="columnheader" scope="col">Student</th>
+                <th role="columnheader" scope="col">Attendance</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {data.entries.map((entry) => (
+                <tr role="row" key={entry.enrollmentId}>
+                  <th role="rowheader" scope="row" className="font-medium">
+                    {entry.name}
+                    <div className="text-xs font-normal text-muted">
+                      {entry.admissionNumber}
+                    </div>
+                  </th>
+                  <TableCell label="Attendance">
+                    {canEdit ? (
+                      <label className="inline-flex min-h-11 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="size-5 accent-primary"
+                          aria-label={`Mark ${entry.name} present`}
+                          checked={present.includes(entry.enrollmentId)}
+                          onChange={(event) => {
+                            setPresent(
+                              event.target.checked
+                                ? [...present, entry.enrollmentId]
+                                : present.filter(
+                                    (id) => id !== entry.enrollmentId,
+                                  ),
+                            );
+                            dirty(true);
+                          }}
+                        />{" "}
+                        Present
+                      </label>
+                    ) : entry.present ? (
+                      "Present"
+                    ) : (
+                      "Absent"
+                    )}
+                  </TableCell>
                 </tr>
-              </thead>
-              <tbody>
-                {data.entries.map((entry) => (
-                  <tr key={entry.enrollmentId}>
-                    <th scope="row" className="font-medium">
-                      {entry.name}
-                      <div className="text-xs font-normal text-muted">
-                        {entry.admissionNumber}
-                      </div>
-                    </th>
-                    <td>
-                      {canEdit ? (
-                        <label className="inline-flex min-h-8 items-center gap-2">
-                          <input
-                            type="checkbox"
-                            aria-label={`Mark ${entry.name} present`}
-                            checked={present.includes(entry.enrollmentId)}
-                            onChange={(event) => {
-                              setPresent(
-                                event.target.checked
-                                  ? [...present, entry.enrollmentId]
-                                  : present.filter(
-                                      (id) => id !== entry.enrollmentId,
-                                    ),
-                              );
-                              dirty(true);
-                            }}
-                          />{" "}
-                          Present
-                        </label>
-                      ) : entry.present ? (
-                        "Present"
-                      ) : (
-                        "Absent"
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </ResponsiveTable>
         ) : (
           <p className="text-sm text-muted">
             No eligible students for this date.
@@ -373,34 +372,32 @@ export function TeacherAttendance({
               dates unrecorded
             </p>
             {data.summary.length > 0 && (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className={tableClass}>
-                  <thead className="bg-tint">
-                    <tr>
-                      <th>Student</th>
-                      <th>Present</th>
-                      <th>Absent</th>
-                      <th>Attendance</th>
+              <ResponsiveTable label="Term attendance summary" className="rounded-lg border border-border">
+                <thead role="rowgroup" className="bg-tint">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">Student</th>
+                    <th role="columnheader" scope="col">Present</th>
+                    <th role="columnheader" scope="col">Absent</th>
+                    <th role="columnheader" scope="col">Attendance</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {data.summary.map(({ id, name, present, absent }) => (
+                    <tr role="row" key={id}>
+                      <th role="rowheader" scope="row" className="font-medium">
+                        {name}
+                      </th>
+                      <TableCell label="Present">{present}</TableCell>
+                      <TableCell label="Absent">{absent}</TableCell>
+                      <TableCell label="Attendance">
+                        {present + absent
+                          ? `${Math.round((present / (present + absent)) * 100)}%`
+                          : "—"}
+                      </TableCell>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {data.summary.map(({ id, name, present, absent }) => (
-                      <tr key={id}>
-                        <th scope="row" className="font-medium">
-                          {name}
-                        </th>
-                        <td>{present}</td>
-                        <td>{absent}</td>
-                        <td>
-                          {present + absent
-                            ? `${Math.round((present / (present + absent)) * 100)}%`
-                            : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </ResponsiveTable>
             )}
           </section>
         </>

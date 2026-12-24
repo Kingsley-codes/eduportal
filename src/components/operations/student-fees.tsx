@@ -1,11 +1,12 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "./responsive-table";
 import { useState } from "react";
 import Dialog from "@/components/dialog";
 import { PersonName, RecordRow } from "./record-table";
 import { secondaryClass } from "@/lib/api";
 import { naira } from "@/lib/money";
-import { Feedback, Heading, Select, tableClass, useResource } from "./shared";
+import { Feedback, Heading, Select, useResource } from "./shared";
 
 export type FeeStudent = {
   _id: string;
@@ -43,67 +44,65 @@ export function AssessmentTable({
     );
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className={tableClass}>
-          <thead className="bg-tint">
-            <tr>
-              {showStudent && <th>Student ID</th>}
-              {showStudent && <th>Student</th>}
-              <th>Session and term</th>
-              <th>Class</th>
-              <th>Assessed fees</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <RecordRow
-                key={item._id}
-                id={
-                  showStudent
-                    ? (item.student?.StudentID ?? item.student?.studentID)
-                    : undefined
-                }
-                heading={
-                  showStudent
-                    ? undefined
-                    : `${item.sessionName} · ${item.termName}`
-                }
-                label={
-                  item.student
-                    ? `${item.student.firstName} ${item.student.lastName}`
-                    : `${item.sessionName} ${item.termName}`
-                }
-                onView={() => setDetail(item)}
-              >
-                {showStudent && (
-                  <td>
-                    {item.student ? (
-                      <PersonName
-                        name={`${item.student.firstName} ${item.student.lastName}`}
-                        email={item.student.email}
-                      />
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                )}
-                {showStudent && (
-                  <td>
-                    {item.sessionName} · {item.termName}
-                  </td>
-                )}
-                <td>{item.className}</td>
-                <td>
-                  {item.totalKobo === undefined
-                    ? "Fee structure unavailable"
-                    : naira(item.totalKobo)}
-                </td>
-              </RecordRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ResponsiveTable label="Fee assessments">
+        <thead role="rowgroup" className="bg-tint">
+          <tr role="row">
+            {showStudent && <th role="columnheader" scope="col">Student ID</th>}
+            {showStudent && <th role="columnheader" scope="col">Student</th>}
+            <th role="columnheader" scope="col">Session and term</th>
+            <th role="columnheader" scope="col">Class</th>
+            <th role="columnheader" scope="col">Assessed fees</th>
+            <th role="columnheader" scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {items.map((item) => (
+            <RecordRow
+              key={item._id}
+              id={
+                showStudent
+                  ? (item.student?.StudentID ?? item.student?.studentID)
+                  : undefined
+              }
+              heading={
+                showStudent
+                  ? undefined
+                  : `${item.sessionName} · ${item.termName}`
+              }
+              label={
+                item.student
+                  ? `${item.student.firstName} ${item.student.lastName}`
+                  : `${item.sessionName} ${item.termName}`
+              }
+              onView={() => setDetail(item)}
+            >
+              {showStudent && (
+                <TableCell label="Student">
+                  {item.student ? (
+                    <PersonName
+                      name={`${item.student.firstName} ${item.student.lastName}`}
+                      email={item.student.email}
+                    />
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+              )}
+              {showStudent && (
+                <TableCell label="Session and term">
+                  {item.sessionName} · {item.termName}
+                </TableCell>
+              )}
+              <TableCell label="Class">{item.className}</TableCell>
+              <TableCell label="Assessed fees">
+                {item.totalKobo === undefined
+                  ? "Fee structure unavailable"
+                  : naira(item.totalKobo)}
+              </TableCell>
+            </RecordRow>
+          ))}
+        </tbody>
+      </ResponsiveTable>
       {detail && (
         <Dialog
           label="Student fee assessment"

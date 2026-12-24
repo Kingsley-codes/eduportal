@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useEffect, useId } from "react";
 import { Users } from "lucide-react";
 import {
@@ -7,7 +8,6 @@ import {
   Heading,
   Select,
   panel,
-  tableClass,
   useResource,
 } from "@/components/operations/shared";
 import { TeacherSubjects } from "./subjects";
@@ -89,28 +89,26 @@ function TeachingWorkspace({
             {subject ? "Subject roster" : "Class roster"}
           </h2>
           {context.data.roster.length ? (
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead className="bg-tint">
-                  <tr>
-                    <th scope="col">Student</th>
-                    <th scope="col">Admission number</th>
+            <ResponsiveTable label={subject ? "Subject roster" : "Class roster"}>
+              <thead role="rowgroup" className="bg-tint">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Student</th>
+                  <th role="columnheader" scope="col">Admission number</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {context.data.roster.map((student) => (
+                  <tr role="row" key={student.enrollmentId}>
+                    <th role="rowheader" scope="row" className="font-medium">
+                      {student.name}
+                    </th>
+                    <TableCell label="Admission number" className="text-muted">
+                      {student.admissionNumber || "—"}
+                    </TableCell>
                   </tr>
-                </thead>
-                <tbody>
-                  {context.data.roster.map((student) => (
-                    <tr key={student.enrollmentId}>
-                      <th scope="row" className="font-medium">
-                        {student.name}
-                      </th>
-                      <td className="text-muted">
-                        {student.admissionNumber || "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </ResponsiveTable>
           ) : (
             <p className="p-4 text-sm text-muted">
               No students are enrolled in this {subject ? "subject" : "class"}.

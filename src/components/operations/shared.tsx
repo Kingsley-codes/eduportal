@@ -117,8 +117,6 @@ export function useAction() {
 }
 
 export const panel = "rounded-xl border border-border bg-surface p-4 sm:p-6";
-export const tableClass =
-  "w-full min-w-max text-left text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_tbody_tr]:border-t [&_tbody_tr]:border-border";
 export const formGrid = "grid gap-4 sm:grid-cols-2";
 export const actionLink =
   "inline-flex min-h-10 items-center font-semibold text-primary hover:underline disabled:opacity-50";

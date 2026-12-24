@@ -1,4 +1,5 @@
 import Skeleton, { FieldSkeleton } from "@/components/skeleton";
+import { ResponsiveTable } from "@/components/operations/responsive-table";
 
 const card = "rounded-xl border border-border bg-surface p-6";
 
@@ -83,21 +84,21 @@ export function StaffRowsSkeleton() {
   return (
     <tbody aria-hidden="true">
       {Array.from({ length: 4 }, (_, index) => (
-        <tr key={index} className="border-b border-border last:border-0">
-          <td className="space-y-2 px-5 py-5">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-3 w-36" />
-          </td>
-          <td className="px-5 py-5">
+        <tr key={index}>
+          <th scope="row" className="space-y-2">
+            <Skeleton className="h-4 w-28 max-w-full" />
+            <Skeleton className="h-3 w-36 max-w-full" />
+          </th>
+          <td>
             <Skeleton className="h-3 w-16" />
           </td>
-          <td className="px-5 py-5">
+          <td>
             <Skeleton className="h-4 w-16" />
           </td>
-          <td className="px-5 py-5">
+          <td>
             <Skeleton className="h-6 w-16" />
           </td>
-          <td className="w-px px-5 py-5">
+          <td className="record-table-actions">
             <Skeleton className="mx-auto size-10 rounded-lg" />
           </td>
         </tr>
@@ -125,11 +126,9 @@ export function StaffDirectorySkeleton() {
           <Skeleton className="h-11 w-full max-w-md rounded-lg" />
           <Skeleton className="h-11 w-40 rounded-lg" />
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <StaffRowsSkeleton />
-          </table>
-        </div>
+        <ResponsiveTable>
+          <StaffRowsSkeleton />
+        </ResponsiveTable>
         <div className="flex items-center justify-between border-t border-border p-5">
           <Skeleton className="h-3 w-24" />
           <Skeleton className="h-10 w-44 max-w-[55%] rounded-lg" />
