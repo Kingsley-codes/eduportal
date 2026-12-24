@@ -246,6 +246,63 @@ function CatalogForm({
   );
 }
 
+function DeleteCatalogRecord({
+  kind,
+  item,
+  name,
+  close,
+  deleted,
+}: {
+  kind: Kind;
+  item: RecordItem;
+  name: string;
+  close: () => void;
+  deleted: () => void;
+}) {
+  const action = useAction();
+  const title = `Delete ${name}?`;
+  return (
+    <Dialog
+      label={title}
+      onClose={() => {
+        if (!action.busy) close();
+      }}
+    >
+      <h2 className="text-xl font-semibold">{title}</h2>
+      <p className="mt-2 text-sm text-muted">
+        This permanently removes the record.
+      </p>
+      <Feedback error={action.error} />
+      <div className="mt-5 flex justify-end gap-2">
+        <button
+          type="button"
+          className={secondaryClass}
+          onClick={close}
+          autoFocus
+          disabled={action.busy}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="min-h-11 rounded-lg bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+          disabled={action.busy}
+          onClick={() =>
+            void action.run(async () => {
+              await send(`/api/admin/academics/${kind}/${item._id}`, "DELETE", {
+                version: item.__v ?? 0,
+              });
+              deleted();
+            })
+          }
+        >
+          {action.busy ? "Deleting…" : "Delete"}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 function Assignments({ catalog }: { catalog: Catalog }) {
   const [sessionId, setSessionId] = useState(
     catalog.school?.activeSessionId ?? "",
@@ -569,6 +626,7 @@ export default function AcademicsPage() {
   const [section, setSection] = useState<Section>("classes");
   const [edit, setEdit] = useState<RecordItem | null | undefined>();
   const [selected, setSelected] = useState<RecordItem>();
+  const [deleting, setDeleting] = useState<RecordItem>();
   if (!allowed) return <Feedback error="Records access is required." />;
   const entries: RecordItem[] =
     section === "assignments"
@@ -599,6 +657,7 @@ export default function AcademicsPage() {
   function selectSection(key: Section) {
     setEdit(undefined);
     setSelected(undefined);
+    setDeleting(undefined);
     setSection(key);
   }
   return (
@@ -706,7 +765,10 @@ export default function AcademicsPage() {
                         heading={"code" in item ? undefined : item.name}
                         label={item.name}
                         onView={() => setSelected(item)}
-                        actions={[{ label: "Edit", run: () => setEdit(item) }]}
+                        actions={[
+                          { label: "Edit", run: () => setEdit(item) },
+                          { label: "Delete", run: () => setDeleting(item) },
+                        ]}
                       >
                         {"code" in item && (
                           <td className="font-medium">{item.name}</td>
@@ -753,7 +815,40 @@ export default function AcademicsPage() {
                   >
                     Edit
                   </button>
+                  <button
+                    type="button"
+                    className={`${secondaryClass} text-red-700 dark:text-red-300`}
+                    onClick={() => {
+                      setDeleting(selected);
+                      setSelected(undefined);
+                    }}
+                  >
+                    Delete
+                  </button>
                 </RecordDetails>
+              )}
+              {deleting && (
+                <DeleteCatalogRecord
+                  kind={section}
+                  item={deleting}
+                  name={
+                    "levelId" in deleting
+                      ? [
+                          catalog.data.levels.find(
+                            ({ _id }) => _id === deleting.levelId,
+                          )?.name,
+                          deleting.name,
+                        ]
+                          .filter(Boolean)
+                          .join(" ")
+                      : deleting.name
+                  }
+                  close={() => setDeleting(undefined)}
+                  deleted={() => {
+                    setDeleting(undefined);
+                    catalog.reload();
+                  }}
+                />
               )}
               {edit !== undefined && (
                 <CatalogForm
