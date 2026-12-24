@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Search } from "lucide-react";
 import { usePortal } from "@/components/portal-context";
+import AccountStatusDialog from "@/components/operations/account-status-dialog";
 import { StaffRowsSkeleton } from "@/components/portal-pages/skeletons";
 import StaffStatus from "@/app/admin/staff/staff-status";
 import {
@@ -366,18 +367,19 @@ export default function FamilyDirectory({
                           key={person._id}
                           id={
                             person[accountIdFields[category]] ??
-                            recordReference(
-                              "REC",
-                              person._id,
-                            )
+                            recordReference("REC", person._id)
                           }
                           label={name}
                           onView={() => setSelected({ person })}
                           actions={statusActions
                             .filter(
                               (action) =>
-                                isStatusActionAvailable(person.status, action.status) ||
-                                (action.status === "active" && person.canActivate),
+                                isStatusActionAvailable(
+                                  person.status,
+                                  action.status,
+                                ) ||
+                                (action.status === "active" &&
+                                  person.canActivate),
                             )
                             .map((action) => ({
                               label: action.label,
@@ -460,14 +462,28 @@ export default function FamilyDirectory({
           }}
         />
       )}
-      {selected && (
-        <FamilyDetails
+      {selected?.action ? (
+        <AccountStatusDialog
           category={category}
-          person={selected.person}
-          initialAction={selected.action}
-          onClose={() => setSelected(undefined)}
-          onChange={reload}
+          account={selected.person}
+          action={selected.action}
+          close={() => setSelected(undefined)}
+          refresh={reload}
+          saved={() => {
+            setSelected(undefined);
+            setNotice("Account status updated.");
+            reload();
+          }}
         />
+      ) : (
+        selected && (
+          <FamilyDetails
+            category={category}
+            person={selected.person}
+            onClose={() => setSelected(undefined)}
+            onChange={reload}
+          />
+        )
       )}
     </div>
   );

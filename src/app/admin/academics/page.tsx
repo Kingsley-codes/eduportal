@@ -7,7 +7,6 @@ import {
   PersonName,
   RecordDetails,
   RecordRow,
-  recordReference,
 } from "@/components/operations/record-table";
 import StaffStatus from "@/app/admin/staff/staff-status";
 import { buttonClass, secondaryClass } from "@/lib/api";
@@ -38,12 +37,14 @@ const labels = {
   subjects: "Subjects",
 };
 type Kind = keyof typeof labels;
+const sections = [...(Object.keys(labels) as Kind[]), "assignments"] as const;
+type Section = (typeof sections)[number];
 type RecordItem = Level | Arm | Department | Subject;
 type Assignment = {
   _id: string;
-  teacherId: string;
+  teacherID?: string;
   armId: string;
-  subjectId?: string;
+  subjectId?: string | null;
   teacherName: string;
   teacherEmail?: string;
   className: string;
@@ -72,6 +73,11 @@ function CatalogForm({
   const [levelIds, setLevelIds] = useState(
     item && "levelIds" in item ? item.levelIds : [],
   );
+  const [departmentId, setDepartmentId] = useState(
+    item && "departmentId" in item ? (item.departmentId ?? "") : "",
+  );
+  const [active, setActive] = useState(item?.active ?? true);
+  const level = catalog.levels.find(({ _id }) => _id === levelId);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -81,12 +87,19 @@ function CatalogForm({
         item ? "PATCH" : "POST",
         {
           name: form.get("name"),
-          active: form.get("active") === "on",
+          active,
           ...(item ? { version: item.__v } : {}),
           ...(kind === "levels"
             ? { usesDepartments: form.get("usesDepartments") === "on" }
             : {}),
-          ...(kind === "classes" ? { levelId } : {}),
+          ...(kind === "classes"
+            ? {
+                levelId,
+                departmentId: level?.usesDepartments
+                  ? departmentId || null
+                  : null,
+              }
+            : {}),
           ...(kind === "departments" ? { levelIds } : {}),
           ...(kind === "subjects" ? { code: form.get("code") } : {}),
         },
@@ -114,7 +127,10 @@ function CatalogForm({
           <Select
             label="Class level"
             value={levelId}
-            onChange={setLevelId}
+            onChange={(value) => {
+              setLevelId(value);
+              setDepartmentId("");
+            }}
             required
             disabled={Boolean(item)}
           >
@@ -124,6 +140,31 @@ function CatalogForm({
               .map((level) => (
                 <option key={level._id} value={level._id}>
                   {level.name}
+                </option>
+              ))}
+          </Select>
+        )}
+        {kind === "classes" && level?.usesDepartments && (
+          <Select
+            label="Department"
+            value={departmentId}
+            onChange={setDepartmentId}
+            required={
+              active ||
+              !item ||
+              ("departmentId" in item && Boolean(item.departmentId))
+            }
+          >
+            <option value="">Select the class department</option>
+            {catalog.departments
+              .filter(
+                (department) =>
+                  department.levelIds.includes(levelId) &&
+                  (department.active || department._id === departmentId),
+              )
+              .map((department) => (
+                <option key={department._id} value={department._id}>
+                  {department.name}
                 </option>
               ))}
           </Select>
@@ -186,7 +227,8 @@ function CatalogForm({
           <input
             type="checkbox"
             name="active"
-            defaultChecked={item?.active ?? true}
+            checked={active}
+            onChange={(event) => setActive(event.target.checked)}
           />{" "}
           Active
         </label>
@@ -213,6 +255,9 @@ function Assignments({ catalog }: { catalog: Catalog }) {
   const [subjectId, setSubjectId] = useState("");
   const [teacherId, setTeacherId] = useState("");
   const [history, setHistory] = useState(false);
+  const [teacherSearch, setTeacherSearch] = useState("");
+  const [classFilter, setClassFilter] = useState("");
+  const [responsibilityFilter, setResponsibilityFilter] = useState("");
   const [confirm, setConfirm] = useState<Assignment>();
   const [selected, setSelected] = useState<Assignment>();
   const [notice, setNotice] = useState("");
@@ -230,6 +275,23 @@ function Assignments({ catalog }: { catalog: Catalog }) {
   const historical =
     catalog.sessions.find((item) => item._id === sessionId)?.status ===
     "closed";
+  const nameQuery = teacherSearch.trim().toLocaleLowerCase().split(/\s+/);
+  const visibleRows = rows.data?.filter(
+    (row) =>
+      (history || row.current) &&
+      nameQuery.every((word) =>
+        row.teacherName.toLocaleLowerCase().includes(word),
+      ) &&
+      (!classFilter || row.armId === classFilter) &&
+      (!responsibilityFilter ||
+        (row.subjectId
+          ? responsibilityFilter === "subject-teacher" ||
+            responsibilityFilter === row.subjectId
+          : responsibilityFilter === "class-teacher")),
+  );
+  const levelNames = new Map(
+    catalog.levels.map(({ _id, name }) => [_id, name]),
+  );
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void action.run(async () => {
@@ -273,11 +335,7 @@ function Assignments({ catalog }: { catalog: Catalog }) {
               )
               .map((item) => (
                 <option key={item._id} value={item._id}>
-                  {
-                    catalog.levels.find((level) => level._id === item.levelId)
-                      ?.name
-                  }{" "}
-                  {item.name}
+                  {levelNames.get(item.levelId)} {item.name}
                 </option>
               ))}
           </Select>
@@ -346,17 +404,54 @@ function Assignments({ catalog }: { catalog: Catalog }) {
             Include assignment history
           </label>
         </div>
+        <div className={`${formGrid} px-4 pb-4`}>
+          <Field
+            label="Search teachers by name"
+            type="search"
+            value={teacherSearch}
+            onChange={(event) => setTeacherSearch(event.target.value)}
+            fieldClassName="sm:col-span-2"
+          />
+          <Select
+            label="Filter by class"
+            value={classFilter}
+            onChange={setClassFilter}
+          >
+            <option value="">All classes</option>
+            {catalog.arms.map(({ _id, levelId, name }) => (
+              <option key={_id} value={_id}>
+                {levelNames.get(levelId)} {name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Filter by responsibility"
+            value={responsibilityFilter}
+            onChange={setResponsibilityFilter}
+          >
+            <option value="">All responsibilities</option>
+            <option value="class-teacher">Class teacher</option>
+            <option value="subject-teacher">All subject teachers</option>
+            <optgroup label="Subjects">
+              {catalog.subjects.map(({ _id, name }) => (
+                <option key={_id} value={_id}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          </Select>
+        </div>
         <Feedback
           error={rows.error}
           loading={rows.loading}
           retry={rows.reload}
         />
-        {rows.data && (
+        {visibleRows && (
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead className="bg-tint">
                 <tr>
-                  <th>Assignment ID</th>
+                  <th>Teacher ID</th>
                   <th>Teacher</th>
                   <th>Class</th>
                   <th>Responsibility</th>
@@ -365,41 +460,41 @@ function Assignments({ catalog }: { catalog: Catalog }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.data
-                  .filter((row) => history || row.current)
-                  .map((row) => (
-                    <RecordRow
-                      key={row._id}
-                      id={recordReference("ASG", row._id)}
-                      label={`${row.teacherName}, ${row.className}`}
-                      onView={() => setSelected(row)}
-                      actions={
-                        row.current && !historical
-                          ? [
-                              {
-                                label: "End assignment",
-                                run: () => setConfirm(row),
-                              },
-                            ]
-                          : []
-                      }
-                    >
-                      <td>
-                        <PersonName
-                          name={row.teacherName}
-                          email={row.teacherEmail}
-                        />
-                      </td>
-                      <td>{row.className}</td>
-                      <td>{row.subjectName ?? "Class teacher"}</td>
-                      <td>{row.current ? "Current" : "Ended"}</td>
-                    </RecordRow>
-                  ))}
+                {visibleRows.map((row) => (
+                  <RecordRow
+                    key={row._id}
+                    id={row.teacherID}
+                    label={`${row.teacherName}, ${row.className}`}
+                    onView={() => setSelected(row)}
+                    actions={
+                      row.current && !historical
+                        ? [
+                            {
+                              label: "End assignment",
+                              run: () => setConfirm(row),
+                            },
+                          ]
+                        : []
+                    }
+                  >
+                    <td>
+                      <PersonName
+                        name={row.teacherName}
+                        email={row.teacherEmail}
+                      />
+                    </td>
+                    <td>{row.className}</td>
+                    <td>{row.subjectName ?? "Class teacher"}</td>
+                    <td>{row.current ? "Current" : "Ended"}</td>
+                  </RecordRow>
+                ))}
               </tbody>
             </table>
-            {!rows.data.some((row) => history || row.current) && (
+            {!visibleRows.length && (
               <p className="p-4 text-sm text-muted">
-                No assignments for this term.
+                {teacherSearch.trim() || classFilter || responsibilityFilter
+                  ? "No assignments match these filters."
+                  : "No assignments for this term."}
               </p>
             )}
           </div>
@@ -410,7 +505,7 @@ function Assignments({ catalog }: { catalog: Catalog }) {
           title="Teacher assignment"
           close={() => setSelected(undefined)}
           fields={[
-            ["Assignment ID", recordReference("ASG", selected._id)],
+            ["Teacher ID", selected.teacherID],
             ["Teacher", selected.teacherName],
             ["Email", selected.teacherEmail],
             ["Class", selected.className],
@@ -471,7 +566,7 @@ export default function AcademicsPage() {
   const { account } = usePortal();
   const allowed = account.role === "records" || account.role === "superadmin";
   const catalog = useResource<Catalog>(allowed ? "/api/admin/academics" : null);
-  const [section, setSection] = useState<Kind | "assignments">("classes");
+  const [section, setSection] = useState<Section>("classes");
   const [edit, setEdit] = useState<RecordItem | null | undefined>();
   const [selected, setSelected] = useState<RecordItem>();
   if (!allowed) return <Feedback error="Records access is required." />;
@@ -482,9 +577,17 @@ export default function AcademicsPage() {
           ? catalog.data?.arms
           : catalog.data?.[section]) ?? []);
   function extra(item: Named | RecordItem) {
-    if ("levelId" in item)
-      return catalog.data?.levels.find((level) => level._id === item.levelId)
-        ?.name;
+    if ("levelId" in item) {
+      const level = catalog.data?.levels.find(
+        (level) => level._id === item.levelId,
+      );
+      const department = catalog.data?.departments.find(
+        ({ _id }) => _id === item.departmentId,
+      );
+      return level?.usesDepartments
+        ? `${level.name} · ${department?.name ?? "Department required"}`
+        : level?.name;
+    }
     if ("levelIds" in item)
       return catalog.data?.levels
         .filter((level) => item.levelIds.includes(level._id))
@@ -493,13 +596,10 @@ export default function AcademicsPage() {
     if ("usesDepartments" in item)
       return item.usesDepartments ? "Uses departments" : "General";
   }
-  function id(item: RecordItem) {
-    return "code" in item
-      ? item.code
-      : recordReference(
-          section === "levels" ? "LVL" : section === "classes" ? "ARM" : "DEP",
-          item._id,
-        );
+  function selectSection(key: Section) {
+    setEdit(undefined);
+    setSelected(undefined);
+    setSection(key);
   }
   return (
     <div className="space-y-5">
@@ -516,115 +616,160 @@ export default function AcademicsPage() {
       >
         Manage classes, departments, subjects and teaching responsibilities.
       </Heading>
-      <nav aria-label="Academic sections" className="flex flex-wrap gap-2">
-        {([...(Object.keys(labels) as Kind[]), "assignments"] as const).map(
-          (key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={section === key}
-              className={section === key ? buttonClass : secondaryClass}
-              onClick={() => {
-                setEdit(undefined);
-                setSelected(undefined);
-                setSection(key);
-              }}
-            >
-              {key === "assignments" ? "Teacher assignments" : labels[key]}
-            </button>
-          ),
-        )}
-      </nav>
-      <Feedback
-        error={catalog.error}
-        loading={catalog.loading}
-        retry={catalog.reload}
-      />
-      {catalog.data &&
-        (section === "assignments" ? (
-          <Assignments catalog={catalog.data} />
-        ) : (
-          <>
-            <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-              <table className={tableClass}>
-                <thead className="bg-tint">
-                  <tr>
-                    <th>
-                      {section === "subjects" ? "Subject code" : "Record ID"}
-                    </th>
-                    <th>Name</th>
-                    {section !== "subjects" && <th>Configuration</th>}
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((item) => (
-                    <RecordRow
-                      key={item._id}
-                      id={id(item)}
-                      label={item.name}
-                      onView={() => setSelected(item)}
-                      actions={[{ label: "Edit", run: () => setEdit(item) }]}
-                    >
-                      <td className="font-medium">{item.name}</td>
-                      {section !== "subjects" && <td>{extra(item) || "—"}</td>}
-                      <td>
-                        <StaffStatus
-                          status={item.active ? "active" : "inactive"}
-                        />
-                      </td>
-                    </RecordRow>
-                  ))}
-                </tbody>
-              </table>
-              {!entries.length && (
-                <p className="p-4 text-sm text-muted">
-                  No {labels[section].toLowerCase()} configured.
-                </p>
-              )}
-            </div>
-            {selected && (
-              <RecordDetails
-                title={selected.name}
-                close={() => setSelected(undefined)}
-                fields={[
-                  [
-                    section === "subjects" ? "Subject code" : "Record ID",
-                    id(selected),
-                  ],
-                  ...(section === "subjects"
-                    ? []
-                    : [["Configuration", extra(selected)] as const]),
-                  ["Status", selected.active ? "Active" : "Inactive"],
-                ]}
-              >
-                <button
-                  type="button"
-                  className={secondaryClass}
-                  onClick={() => {
-                    setEdit(selected);
-                    setSelected(undefined);
-                  }}
-                >
-                  Edit
-                </button>
-              </RecordDetails>
-            )}
-            {edit !== undefined && (
-              <CatalogForm
-                catalog={catalog.data}
-                kind={section}
-                item={edit ?? undefined}
-                close={() => setEdit(undefined)}
-                saved={() => {
-                  setEdit(undefined);
-                  catalog.reload();
-                }}
-              />
-            )}
-          </>
+      <div
+        role="tablist"
+        aria-label="Academic sections"
+        className="flex gap-5 overflow-x-auto border-b border-border"
+      >
+        {sections.map((key, index) => (
+          <button
+            key={key}
+            id={`academic-tab-${key}`}
+            type="button"
+            role="tab"
+            aria-selected={section === key}
+            aria-controls={`academic-panel-${key}`}
+            tabIndex={section === key ? 0 : -1}
+            className={`min-h-12 shrink-0 whitespace-nowrap border-b-2 px-1 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${section === key ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`}
+            onClick={() => selectSection(key)}
+            onKeyDown={(event) => {
+              let nextIndex;
+              switch (event.key) {
+                case "ArrowLeft":
+                  nextIndex = (index - 1 + sections.length) % sections.length;
+                  break;
+                case "ArrowRight":
+                  nextIndex = (index + 1) % sections.length;
+                  break;
+                case "Home":
+                  nextIndex = 0;
+                  break;
+                case "End":
+                  nextIndex = sections.length - 1;
+                  break;
+                default:
+                  return;
+              }
+              event.preventDefault();
+              const next = sections[nextIndex];
+              selectSection(next);
+              document.getElementById(`academic-tab-${next}`)?.focus();
+            }}
+          >
+            {key === "assignments" ? "Teacher assignments" : labels[key]}
+          </button>
         ))}
+      </div>
+      {sections
+        .filter((key) => key !== section)
+        .map((key) => (
+          <div
+            key={key}
+            id={`academic-panel-${key}`}
+            role="tabpanel"
+            aria-labelledby={`academic-tab-${key}`}
+            hidden
+          />
+        ))}
+      <div
+        id={`academic-panel-${section}`}
+        role="tabpanel"
+        aria-labelledby={`academic-tab-${section}`}
+        tabIndex={0}
+      >
+        <Feedback
+          error={catalog.error}
+          loading={catalog.loading}
+          retry={catalog.reload}
+        />
+        {catalog.data &&
+          (section === "assignments" ? (
+            <Assignments catalog={catalog.data} />
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+                <table className={tableClass}>
+                  <thead className="bg-tint">
+                    <tr>
+                      {section === "subjects" && <th>Subject code</th>}
+                      <th>Name</th>
+                      {section !== "subjects" && <th>Configuration</th>}
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entries.map((item) => (
+                      <RecordRow
+                        key={item._id}
+                        id={"code" in item ? item.code : undefined}
+                        heading={"code" in item ? undefined : item.name}
+                        label={item.name}
+                        onView={() => setSelected(item)}
+                        actions={[{ label: "Edit", run: () => setEdit(item) }]}
+                      >
+                        {"code" in item && (
+                          <td className="font-medium">{item.name}</td>
+                        )}
+                        {section !== "subjects" && (
+                          <td>{extra(item) || "—"}</td>
+                        )}
+                        <td>
+                          <StaffStatus
+                            status={item.active ? "active" : "inactive"}
+                          />
+                        </td>
+                      </RecordRow>
+                    ))}
+                  </tbody>
+                </table>
+                {!entries.length && (
+                  <p className="p-4 text-sm text-muted">
+                    No {labels[section].toLowerCase()} configured.
+                  </p>
+                )}
+              </div>
+              {selected && (
+                <RecordDetails
+                  title={selected.name}
+                  close={() => setSelected(undefined)}
+                  fields={[
+                    ...("code" in selected
+                      ? [["Subject code", selected.code] as const]
+                      : []),
+                    ...(section === "subjects"
+                      ? []
+                      : [["Configuration", extra(selected)] as const]),
+                    ["Status", selected.active ? "Active" : "Inactive"],
+                  ]}
+                >
+                  <button
+                    type="button"
+                    className={secondaryClass}
+                    onClick={() => {
+                      setEdit(selected);
+                      setSelected(undefined);
+                    }}
+                  >
+                    Edit
+                  </button>
+                </RecordDetails>
+              )}
+              {edit !== undefined && (
+                <CatalogForm
+                  catalog={catalog.data}
+                  kind={section}
+                  item={edit ?? undefined}
+                  close={() => setEdit(undefined)}
+                  saved={() => {
+                    setEdit(undefined);
+                    catalog.reload();
+                  }}
+                />
+              )}
+            </>
+          ))}
+      </div>
     </div>
   );
 }

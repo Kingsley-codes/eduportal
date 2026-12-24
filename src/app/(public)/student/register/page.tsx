@@ -31,7 +31,7 @@ const steps = [
 export default function StudentRegistration() {
   const school = useSchool();
   const options = useResource<
-    Pick<PlacementCatalog, "levels" | "departments"> & {
+    PlacementCatalog & {
       photoAvailable: boolean;
     }
   >("/api/student/registration-options");
@@ -43,6 +43,10 @@ export default function StudentRegistration() {
     departmentId: "",
   });
   const [error, setError] = useState("");
+  const level = options.data?.levels.find(
+    ({ _id }) => _id === placement.levelId,
+  );
+  const arm = options.data?.arms.find(({ _id }) => _id === placement.armId);
   const [done, setDone] = useState(false);
   const [summary, setSummary] = useState({
     name: "",
@@ -76,7 +80,7 @@ export default function StudentRegistration() {
       const body = JSON.stringify({
         ...registrationData(data),
         levelId: placement.levelId,
-        departmentId: placement.departmentId || null,
+        armId: placement.armId || null,
         email: data.get("email"),
         password: data.get("password"),
       });
@@ -160,10 +164,10 @@ export default function StudentRegistration() {
             {options.data && (
               <div className={formGrid}>
                 <PlacementFields
-                  catalog={{ ...options.data, arms: [] }}
+                  catalog={options.data}
                   value={placement}
                   update={setPlacement}
-                  includeArm={false}
+                  departmentalArmsOnly
                   required={step === 1}
                   levelsName="Intended class level"
                 />
@@ -187,14 +191,12 @@ export default function StudentRegistration() {
                   ["Address", summary.address],
                   [
                     "Intended class",
-                    options.data?.levels.find(
-                      (level) => level._id === placement.levelId,
-                    )?.name ?? "",
+                    [level?.name, arm?.name].filter(Boolean).join(" "),
                   ],
                   [
                     "Department",
                     options.data?.departments.find(
-                      (department) => department._id === placement.departmentId,
+                      (department) => department._id === arm?.departmentId,
                     )?.name ?? "—",
                   ],
                   ["Emergency contact", summary.contact],

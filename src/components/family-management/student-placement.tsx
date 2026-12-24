@@ -31,6 +31,7 @@ type Student = {
   studentID?: string;
   class?: string;
   levelId?: string;
+  armId?: string;
   enrollment: { armId?: string; departmentId?: string } | null;
   missing: string[];
 };
@@ -54,15 +55,9 @@ function Assignment({
         (arm) =>
           arm.active &&
           arm.levelId === levelId &&
-          arm._id === student.enrollment?.armId,
+          arm._id === (student.enrollment?.armId ?? student.armId),
       )?._id ?? "",
-    departmentId:
-      catalog.departments.find(
-        (department) =>
-          department.active &&
-          department.levelIds.includes(levelId) &&
-          department._id === student.enrollment?.departmentId,
-      )?._id ?? "",
+    departmentId: "",
   });
   const action = useAction();
   return (

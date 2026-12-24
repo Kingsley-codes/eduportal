@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Dialog from "@/components/dialog";
+import AccountStatusDialog from "@/components/operations/account-status-dialog";
 import {
   PersonName,
   RecordRow,
@@ -346,15 +347,29 @@ export default function Staff() {
           )
         )}
       </div>
-      {selectedStaff && (
-        <StaffDetailsDialog
-          key={`${category}/${selectedStaff.person._id}`}
-          person={selectedStaff.person}
-          initialAction={selectedStaff.action}
+      {selectedStaff?.action ? (
+        <AccountStatusDialog
           category={category}
-          onClose={() => setSelectedStaff(null)}
-          onStatusChange={() => setReload((value) => value + 1)}
+          account={selectedStaff.person}
+          action={selectedStaff.action}
+          close={() => setSelectedStaff(null)}
+          refresh={() => setReload((value) => value + 1)}
+          saved={() => {
+            setSelectedStaff(null);
+            setNotice("Account status updated.");
+            setReload((value) => value + 1);
+          }}
         />
+      ) : (
+        selectedStaff && (
+          <StaffDetailsDialog
+            key={`${category}/${selectedStaff.person._id}`}
+            person={selectedStaff.person}
+            category={category}
+            onClose={() => setSelectedStaff(null)}
+            onStatusChange={() => setReload((value) => value + 1)}
+          />
+        )
       )}
       {invite && (
         <Dialog label="Invite staff member" onClose={() => setInvite(false)}>

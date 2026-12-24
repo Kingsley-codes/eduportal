@@ -2,10 +2,7 @@
 
 import { useState } from "react";
 import Dialog from "@/components/dialog";
-import {
-  RecordRow,
-  recordReference,
-} from "@/components/operations/record-table";
+import { RecordRow } from "@/components/operations/record-table";
 import { usePortal } from "@/components/portal-context";
 import { secondaryClass } from "@/lib/api";
 import {
@@ -13,6 +10,7 @@ import {
   Field,
   Heading,
   Pagination,
+  Select,
   tableClass,
   useResource,
   type Page,
@@ -20,6 +18,7 @@ import {
 
 type AuditEvent = {
   _id: string;
+  customId: string;
   action: string;
   timestamp: string;
   targetType?: string;
@@ -93,7 +92,9 @@ function EventDetail({ id, close }: { id: string; close: () => void }) {
               </div>
               <div>
                 <dt className="text-muted">Event ID</dt>
-                <dd className="break-all font-mono text-xs">{event._id}</dd>
+                <dd className="break-all font-mono text-xs">
+                  {event.customId}
+                </dd>
               </div>
             </dl>
             {(before !== undefined || after !== undefined) && (
@@ -133,16 +134,48 @@ function EventDetail({ id, close }: { id: string; close: () => void }) {
   );
 }
 
+const periods = [
+  ["today", "Today"],
+  ["yesterday", "Yesterday"],
+  ["this-week", "This week"],
+  ["last-week", "Last week"],
+  ["this-month", "This month"],
+  ["last-month", "Last month"],
+  ["custom", "Custom"],
+] as const;
+
 export default function AuditPage() {
   const { account } = usePortal();
   const allowed = account.role === "superadmin";
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filters, setFilters] = useState({
+    period: "today",
+    targetType: "",
+    action: "",
+    from: "",
+    to: "",
+  });
   const [selected, setSelected] = useState<string>();
-  const query = new URLSearchParams({ ...filters, page: String(page) });
-  const events = useResource<Page<AuditEvent>>(
-    allowed ? `/api/admin/audit?${query}` : null,
+  const { period, targetType, action, from, to } = filters;
+  const custom = period === "custom";
+  const invalidRange = custom && Boolean(from && to && from > to);
+  const query = new URLSearchParams({
+    period,
+    targetType,
+    action,
+    page: String(page),
+    ...(custom ? { from, to } : {}),
+  });
+  const options = useResource<{ actions: string[]; records: string[] }>(
+    allowed ? "/api/admin/audit/filters" : null,
   );
+  const events = useResource<Page<AuditEvent>>(
+    allowed && !invalidRange ? `/api/admin/audit?${query}` : null,
+  );
+  function setFilter(key: keyof typeof filters, value: string) {
+    setFilters((current) => ({ ...current, [key]: value }));
+    setPage(1);
+  }
   if (!allowed) return <Feedback error="Super Admin access is required." />;
   return (
     <div className="space-y-5">
@@ -150,37 +183,71 @@ export default function AuditPage() {
         Review account, admissions, academic and fee activity.
       </Heading>
       <Feedback
-        error={events.error}
+        error={
+          invalidRange
+            ? "The end date must be on or after the start date."
+            : events.error
+        }
         loading={events.loading}
         retry={events.reload}
       />
       <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        <form
-          className="flex flex-wrap items-end gap-3 p-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setFilters(
-              Object.fromEntries(
-                [...new FormData(event.currentTarget)].map(([key, value]) => [
-                  key,
-                  String(value).trim(),
-                ]),
-              ),
-            );
-            setPage(1);
-          }}
-        >
-          <Field
-            label="Action, actor or record type"
-            name="q"
-            maxLength={100}
-            type="search"
-          />
-          <Field label="From (UTC)" name="from" type="date" />
-          <Field label="Through (UTC)" name="to" type="date" />
-          <Field label="Record ID" name="target" maxLength={24} />
-          <button className={secondaryClass}>Apply filters</button>
-        </form>
+        <div className="flex flex-wrap items-end gap-3 p-4">
+          <Select
+            label="Period"
+            value={period}
+            onChange={(value) => setFilter("period", value)}
+          >
+            {periods.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Record"
+            value={targetType}
+            onChange={(value) => setFilter("targetType", value)}
+            disabled={!options.data}
+          >
+            <option value="">All records</option>
+            {options.data?.records.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Action"
+            value={action}
+            onChange={(value) => setFilter("action", value)}
+            disabled={!options.data}
+          >
+            <option value="">All actions</option>
+            {options.data?.actions.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </Select>
+          {custom && (
+            <>
+              <Field
+                label="From (UTC)"
+                type="date"
+                value={from}
+                onChange={(event) => setFilter("from", event.target.value)}
+              />
+              <Field
+                label="Through (UTC)"
+                type="date"
+                value={to}
+                onChange={(event) => setFilter("to", event.target.value)}
+              />
+            </>
+          )}
+        </div>
+        <Feedback error={options.error} retry={options.reload} />
         {events.data && (
           <>
             <div className="overflow-x-auto">
@@ -199,7 +266,7 @@ export default function AuditPage() {
                   {events.data.items.map((event) => (
                     <RecordRow
                       key={event._id}
-                      id={recordReference("AUD", event._id)}
+                      id={event.customId}
                       label={event.action}
                       onView={() => setSelected(event._id)}
                     >

@@ -1,4 +1,4 @@
-import type { Account } from "@/lib/api";
+import { api, type Account, type Category } from "@/lib/api";
 
 export type StaffCategory = "admin" | "teacher";
 
@@ -22,6 +22,27 @@ export const statusActions = [
 ] as const;
 
 export type StaffStatusAction = (typeof statusActions)[number];
+
+export function accountManagementPath(category: Category, id: string) {
+  return category === "admin" || category === "teacher"
+    ? `/api/admin/staff/${category}/${id}`
+    : `/api/admin/${category}s/${id}`;
+}
+
+export function updateAccountStatus(
+  category: Category,
+  account: Pick<Account, "_id" | "__v">,
+  status: StaffStatusAction["status"],
+  reason: string,
+) {
+  return api<Pick<Account, "status" | "__v">>(
+    accountManagementPath(category, account._id),
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status, reason, version: account.__v }),
+    },
+  );
+}
 
 export function isStatusActionAvailable(
   current: string,

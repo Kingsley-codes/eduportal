@@ -62,6 +62,8 @@ type Student = {
   email?: string;
   StudentID?: string;
   studentID?: string;
+  levelId?: string;
+  armId?: string;
   enrollment: Enrollment | null;
 };
 type Plan = {
@@ -370,9 +372,9 @@ function ProgressionEditor({
   const enrollment = student.enrollment;
   const promotion = enrollment?.promotion;
   const [placement, setPlacement] = useState<Placement>({
-    levelId: promotion?.levelId ?? enrollment?.levelId ?? "",
-    armId: promotion?.armId ?? enrollment?.armId ?? "",
-    departmentId: promotion?.departmentId ?? enrollment?.departmentId ?? "",
+    levelId: promotion?.levelId ?? enrollment?.levelId ?? student.levelId ?? "",
+    armId: promotion?.armId ?? enrollment?.armId ?? student.armId ?? "",
+    departmentId: "",
   });
   const [decision, setDecision] = useState(promotion?.decision ?? "repeat");
   const action = useAction();

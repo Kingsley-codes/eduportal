@@ -18,6 +18,8 @@ import StaffAvatar from "./staff-avatar";
 import {
   isStatusActionAvailable,
   statusActions,
+  accountManagementPath,
+  updateAccountStatus,
   type StaffCategory,
   type StaffDetail,
   type StaffStatusAction,
@@ -75,13 +77,11 @@ function StatusHistory({ history }: { history: StaffDetail["history"] }) {
 export default function StaffDetailsDialog({
   person,
   category,
-  initialAction,
   onClose,
   onStatusChange,
 }: {
   person: Account;
   category: StaffCategory;
-  initialAction?: StaffStatusAction;
   onClose: () => void;
   onStatusChange: () => void;
 }) {
@@ -91,9 +91,9 @@ export default function StaffDetailsDialog({
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [action, setAction] = useState(initialAction);
+  const [action, setAction] = useState<StaffStatusAction>();
   const [busy, setBusy] = useState<"status" | "email" | null>(null);
-  const endpoint = `/api/admin/staff/${category}/${person._id}`;
+  const endpoint = accountManagementPath(category, person._id);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -145,17 +145,15 @@ export default function StaffDetailsDialog({
     setActionError("");
     setNotice("");
     try {
-      await api(endpoint, {
-        method: "PATCH",
-        body: JSON.stringify({
-          status: action.status,
-          reason,
-          version: detail.account.__v,
-        }),
-      });
+      const updated = await updateAccountStatus(
+        category,
+        detail.account,
+        action.status,
+        reason,
+      );
       setDetail({
         ...detail,
-        account: { ...detail.account, status: action.status },
+        account: { ...detail.account, ...updated },
       });
       setAction(undefined);
       setNotice(`Account status changed to ${action.status}.`);

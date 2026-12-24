@@ -9,7 +9,7 @@ import {
 } from "@/components/operations/application-fields";
 import {
   Feedback,
-  Select,
+  PlacementFields,
   useResource,
   type PlacementCatalog,
 } from "@/components/operations/shared";
@@ -56,8 +56,12 @@ export default function Invitation({
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [searchError, setSearchError] = useState("");
-  const [levelId, setLevelId] = useState("");
-  const options = useResource<Pick<PlacementCatalog, "levels">>(
+  const [placement, setPlacement] = useState({
+    levelId: "",
+    armId: "",
+    departmentId: "",
+  });
+  const options = useResource<PlacementCatalog>(
     category === "student" ? "/api/student/registration-options" : null,
   );
 
@@ -87,7 +91,10 @@ export default function Invitation({
     }
     const form = new FormData(event.currentTarget);
     const person = Object.fromEntries(
-      ["firstName", "lastName", "email", "phone"].map((name) => [name, form.get(name)]),
+      ["firstName", "lastName", "email", "phone"].map((name) => [
+        name,
+        form.get(name),
+      ]),
     );
     setBusy(true);
     try {
@@ -97,7 +104,8 @@ export default function Invitation({
           ...person,
           ...(category === "student"
             ? {
-                levelId: form.get("levelId"),
+                levelId: placement.levelId,
+                armId: placement.armId || null,
                 dateOfBirth: form.get("dateOfBirth"),
                 address: form.get("address"),
                 ...studentContactData(form),
@@ -139,33 +147,28 @@ export default function Invitation({
           <Field name="phone" label="Phone number" type="tel" optional />
           {category === "student" && (
             <>
-              <div>
-                <Select
-                  name="levelId"
-                  label="Class level"
-                  value={levelId}
-                  onChange={setLevelId}
-                  disabled={!options.data?.levels.length}
-                  required
-                >
-                  <option value="">Select a class level</option>
-                  {options.data?.levels.map((level) => (
-                    <option key={level._id} value={level._id}>
-                      {level.name}
-                    </option>
-                  ))}
-                </Select>
-                <Feedback
-                  loading={options.loading}
-                  error={options.error}
-                  retry={options.reload}
+              {options.data && (
+                <PlacementFields
+                  catalog={options.data}
+                  value={placement}
+                  update={setPlacement}
+                  departmentalArmsOnly
                 />
-                {options.data && options.data.levels.length === 0 && (
-                  <p className="mt-2 text-sm text-muted">
-                    Ask a Records Admin to add a class level.
-                  </p>
-                )}
-              </div>
+              )}
+              {!options.data?.levels.length && (
+                <div>
+                  <Feedback
+                    loading={options.loading}
+                    error={options.error}
+                    retry={options.reload}
+                  />
+                  {options.data && options.data.levels.length === 0 && (
+                    <p className="mt-2 text-sm text-muted">
+                      Ask a Records Admin to add a class level.
+                    </p>
+                  )}
+                </div>
+              )}
               <Field name="dateOfBirth" label="Date of birth" type="date" />
               <Field
                 name="address"
@@ -289,7 +292,11 @@ export default function Invitation({
           <button
             type="submit"
             form="family-invitation"
-            disabled={busy || searching || (category === "student" && !levelId)}
+            disabled={
+              busy ||
+              searching ||
+              (category === "student" && !placement.levelId)
+            }
             className={buttonClass}
           >
             {busy ? "Sending…" : "Send invitation"}

@@ -146,14 +146,7 @@ function FeeEditor({
       saved();
     });
   }
-  const selectableSessions = catalog.sessions
-    .map((session) => ({
-      ...session,
-      terms: session.terms.filter((term) =>
-        canEditTerm(catalog, session._id, term._id),
-      ),
-    }))
-    .filter((session) => session.terms.length);
+  const canSave = canEditTerm(catalog, sessionId, termId);
   return (
     <Dialog label="Fee structure editor" wide onClose={close}>
       <div className="space-y-4 p-5 sm:p-7">
@@ -173,7 +166,7 @@ function FeeEditor({
           ) : (
             <div className={formGrid}>
               <SessionFields
-                sessions={selectableSessions}
+                sessions={catalog.sessions}
                 sessionId={sessionId}
                 termId={termId}
                 update={(session, term) => {
@@ -185,7 +178,17 @@ function FeeEditor({
               <PlacementFields
                 catalog={catalog}
                 value={placement}
-                update={setPlacement}
+                update={(value) => {
+                  const arm = catalog.arms.find(
+                    ({ _id }) => _id === value.armId,
+                  );
+                  setPlacement(
+                    value.departmentId &&
+                      arm?.departmentId !== value.departmentId
+                      ? { ...value, armId: "" }
+                      : value,
+                  );
+                }}
                 includeArm={false}
                 departmentOptional
               />
@@ -197,7 +200,11 @@ function FeeEditor({
                 <option value="">All class arms</option>
                 {catalog.arms
                   .filter(
-                    (item) => item.active && item.levelId === placement.levelId,
+                    (item) =>
+                      item.active &&
+                      item.levelId === placement.levelId &&
+                      (!placement.departmentId ||
+                        item.departmentId === placement.departmentId),
                   )
                   .map((item) => (
                     <option key={item._id} value={item._id}>
@@ -280,15 +287,18 @@ function FeeEditor({
                 : "Amount exceeds limit"}
             </p>
           </div>
+          {termId && !canSave && (
+            <p role="status" className="text-sm text-muted">
+              Choose an upcoming term to save a fee structure. Fees can be
+              changed before the term starts.
+            </p>
+          )}
           <Feedback error={action.error} />
           <div className="flex justify-end gap-2 border-t border-border pt-4">
             <button type="button" className={secondaryClass} onClick={close}>
               Cancel
             </button>
-            <button
-              className={buttonClass}
-              disabled={action.busy || !canEditTerm(catalog, sessionId, termId)}
-            >
+            <button className={buttonClass} disabled={action.busy || !canSave}>
               {action.busy ? "Saving…" : "Save draft"}
             </button>
           </div>

@@ -114,12 +114,14 @@ function RowActions({
 
 export function RecordRow({
   id,
+  heading,
   label,
   onView,
   actions = [],
   children,
 }: {
   id?: string | null;
+  heading?: string;
   label: string;
   onView: () => void;
   actions?: RowAction[];
@@ -139,7 +141,11 @@ export function RecordRow({
     >
       <th
         scope="row"
-        className="whitespace-nowrap px-4 py-2 text-left font-mono text-xs font-bold"
+        className={
+          heading === undefined
+            ? "whitespace-nowrap px-4 py-2 text-left font-mono text-xs font-bold"
+            : "px-4 py-2 text-left font-medium"
+        }
       >
         <button
           type="button"
@@ -148,7 +154,7 @@ export function RecordRow({
           onClick={onView}
           className="min-h-10 text-left hover:underline"
         >
-          {id ?? "—"}
+          {heading ?? id ?? "—"}
         </button>
       </th>
       {children}

@@ -1,11 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  RecordDetails,
-  RecordRow,
-  recordReference,
-} from "@/components/operations/record-table";
+import { RecordDetails, RecordRow } from "@/components/operations/record-table";
 import {
   Feedback,
   Heading,
@@ -40,7 +36,6 @@ export default function TeacherAssignmentsPage() {
           <table className={tableClass}>
             <thead className="bg-tint">
               <tr>
-                <th>Assignment ID</th>
                 <th>Class</th>
                 <th>Responsibility</th>
                 <th>Session</th>
@@ -52,11 +47,10 @@ export default function TeacherAssignmentsPage() {
               {resource.data.map((item) => (
                 <RecordRow
                   key={item._id}
-                  id={recordReference("ASG", item._id)}
+                  heading={item.className}
                   label={item.className}
                   onView={() => setSelected(item)}
                 >
-                  <td>{item.className}</td>
                   <td>{item.subjectName ?? "Class teacher"}</td>
                   <td>{item.session}</td>
                   <td>
@@ -84,7 +78,6 @@ export default function TeacherAssignmentsPage() {
           title="Teaching assignment"
           close={() => setSelected(undefined)}
           fields={[
-            ["Assignment ID", recordReference("ASG", selected._id)],
             ["Class", selected.className],
             ["Responsibility", selected.subjectName ?? "Class teacher"],
             ["Session", selected.session],

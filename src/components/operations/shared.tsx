@@ -6,7 +6,7 @@ export { Field } from "@/components/form-field";
 
 export type Named = { _id: string; name: string; active: boolean; __v: number };
 export type Level = Named & { usesDepartments: boolean };
-export type Arm = Named & { levelId: string };
+export type Arm = Named & { levelId: string; departmentId?: string | null };
 export type Department = Named & { levelIds: string[] };
 export type Subject = Named & { code: string };
 export type CalendarEntry = {
@@ -217,6 +217,7 @@ export function PlacementFields({
   value,
   update,
   includeArm = true,
+  departmentalArmsOnly = false,
   departmentOptional = false,
   required = true,
   levelsName,
@@ -225,15 +226,22 @@ export function PlacementFields({
   value: Placement;
   update: (value: Placement) => void;
   includeArm?: boolean;
+  departmentalArmsOnly?: boolean;
   departmentOptional?: boolean;
   required?: boolean;
   levelsName?: string;
 }) {
   const level = catalog.levels.find(({ _id }) => _id === value.levelId);
+  const departments = catalog.departments.filter(
+    (item) => item.levelIds.includes(value.levelId) && item.active !== false,
+  );
   const arms = catalog.arms.filter(
     (item) =>
       item.levelId === value.levelId &&
-      (item.active !== false || item._id === value.armId),
+      (item.active !== false || item._id === value.armId) &&
+      (!level?.usesDepartments ||
+        departments.some(({ _id }) => _id === item.departmentId) ||
+        item._id === value.armId),
   );
   return (
     <>
@@ -253,32 +261,34 @@ export function PlacementFields({
             </option>
           ))}
       </Select>
-      {includeArm && arms.length > 0 && (
+      {includeArm &&
+        (level?.usesDepartments ||
+          (!departmentalArmsOnly && arms.length > 0)) && (
+          <Select
+            label="Class arm"
+            value={value.armId}
+            onChange={(armId) => update({ ...value, armId, departmentId: "" })}
+            required={required}
+          >
+            <option value="">Select class arm</option>
+            {arms.map((item) => (
+              <option key={item._id} value={item._id}>
+                {item.name}
+                {level?.usesDepartments &&
+                  item.departmentId &&
+                  ` · ${departments.find(({ _id }) => _id === item.departmentId)?.name ?? "Department unavailable"}`}
+                {item.active === false ? " (inactive)" : ""}
+              </option>
+            ))}
+          </Select>
+        )}
+      {level?.usesDepartments && departmentOptional && (
         <Select
-          label="Class arm"
-          value={value.armId}
-          onChange={(armId) => update({ ...value, armId })}
-          required={required}
-        >
-          <option value="">Select class arm</option>
-          {arms.map((item) => (
-            <option key={item._id} value={item._id}>
-              {item.name}
-              {item.active === false ? " (inactive)" : ""}
-            </option>
-          ))}
-        </Select>
-      )}
-      {level?.usesDepartments && (
-        <Select
-          label={departmentOptional ? "Department (optional)" : "Department"}
+          label="Department (optional)"
           value={value.departmentId}
           onChange={(departmentId) => update({ ...value, departmentId })}
-          required={required && !departmentOptional}
         >
-          <option value="">
-            {departmentOptional ? "All departments" : "Select department"}
-          </option>
+          <option value="">All departments</option>
           {catalog.departments
             .filter(
               (item) =>

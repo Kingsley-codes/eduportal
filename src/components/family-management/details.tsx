@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Dialog from "@/components/dialog";
 import { ContactDetails } from "@/components/operations/application-fields";
+import { send } from "@/components/operations/shared";
 import {
   accountIdFields,
   api,
@@ -15,6 +16,8 @@ import StaffStatus from "@/app/admin/staff/staff-status";
 import {
   isStatusActionAvailable,
   statusActions,
+  accountManagementPath,
+  updateAccountStatus,
   type StaffStatusAction,
 } from "@/app/admin/staff/staff-detail";
 import type { FamilyAccount, FamilyCategory, FamilyDetail } from "./types";
@@ -22,24 +25,22 @@ import type { FamilyAccount, FamilyCategory, FamilyDetail } from "./types";
 export default function FamilyDetails({
   category,
   person,
-  initialAction,
   onClose,
   onChange,
 }: {
   category: FamilyCategory;
   person: FamilyAccount;
-  initialAction?: StaffStatusAction;
   onClose: () => void;
   onChange: () => void;
 }) {
   const [detail, setDetail] = useState<FamilyDetail>();
-  const [action, setAction] = useState(initialAction);
+  const [action, setAction] = useState<StaffStatusAction>();
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
-  const endpoint = `/api/admin/${category}s/${person._id}`;
+  const endpoint = accountManagementPath(category, person._id);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,17 +58,12 @@ export default function FamilyDetails({
     setReload((value) => value + 1);
   }
 
-  async function change(
-    path: string,
-    method: string,
-    body: object,
-    message: string,
-  ) {
+  async function change(request: () => Promise<unknown>, message: string) {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await api(path, { method, body: JSON.stringify(body) });
+      await request();
       setAction(undefined);
       setNotice(message);
       refresh();
@@ -85,7 +81,7 @@ export default function FamilyDetails({
 
   function updateStatus(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!detail || !action) return;
+    if (!detail || !action || busy || !canChangeStatus(action.status)) return;
     const reason = String(
       new FormData(event.currentTarget).get("reason") ?? "",
     ).trim();
@@ -94,21 +90,18 @@ export default function FamilyDetails({
       return;
     }
     void change(
-      endpoint,
-      "PATCH",
-      {
-        status: action.status,
-        reason,
-        version: detail.account.__v,
-      },
+      () =>
+        updateAccountStatus(category, detail.account, action.status, reason),
       "Account status updated.",
     );
   }
 
   const account = detail?.account ?? person;
   function canChangeStatus(target: StaffStatusAction["status"]) {
-    return isStatusActionAvailable(account.status, target) ||
-      (target === "active" && account.canActivate === true);
+    return (
+      isStatusActionAvailable(account.status, target) ||
+      (target === "active" && account.canActivate === true)
+    );
   }
   return (
     <Dialog
@@ -181,9 +174,16 @@ export default function FamilyDetails({
               )}
               {account.address && <p>Address · {account.address}</p>}
               {account.gender && <p>Gender · {account.gender}</p>}
-              {account.previousSchool && <p>Previous school · {account.previousSchool}</p>}
+              {account.previousSchool && (
+                <p>Previous school · {account.previousSchool}</p>
+              )}
               {account.photoUrl && (
-                <a href={account.photoUrl} target="_blank" rel="noreferrer" className="text-primary underline">
+                <a
+                  href={account.photoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary underline"
+                >
                   View student photo
                 </a>
               )}
@@ -194,7 +194,10 @@ export default function FamilyDetails({
             {(account.contact || account.secondContact) && (
               <div className="grid gap-3 sm:grid-cols-2">
                 {account.contact && (
-                  <ContactDetails title="Emergency contact" contact={account.contact} />
+                  <ContactDetails
+                    title="Emergency contact"
+                    contact={account.contact}
+                  />
                 )}
                 {account.secondContact && (
                   <ContactDetails
@@ -242,9 +245,12 @@ export default function FamilyDetails({
                             className={buttonClass}
                             onClick={() =>
                               void change(
-                                `${endpoint}/children/${child._id}`,
-                                "PATCH",
-                                { decision: "approve" },
+                                () =>
+                                  send(
+                                    `${endpoint}/children/${child._id}`,
+                                    "PATCH",
+                                    { decision: "approve" },
+                                  ),
                                 "Child link approved.",
                               )
                             }
@@ -256,9 +262,12 @@ export default function FamilyDetails({
                             className={secondaryClass}
                             onClick={() =>
                               void change(
-                                `${endpoint}/children/${child._id}`,
-                                "PATCH",
-                                { decision: "reject" },
+                                () =>
+                                  send(
+                                    `${endpoint}/children/${child._id}`,
+                                    "PATCH",
+                                    { decision: "reject" },
+                                  ),
                                 "Child link rejected.",
                               )
                             }
@@ -288,9 +297,7 @@ export default function FamilyDetails({
               <h3 className="font-semibold">Account actions</h3>
               <div className="flex flex-wrap gap-2">
                 {statusActions
-                  .filter((option) =>
-                    canChangeStatus(option.status),
-                  )
+                  .filter((option) => canChangeStatus(option.status))
                   .map((option) => (
                     <button
                       key={option.status}
@@ -308,9 +315,7 @@ export default function FamilyDetails({
                     className={secondaryClass}
                     onClick={() =>
                       void change(
-                        `${endpoint}/invite`,
-                        "POST",
-                        {},
+                        () => send(`${endpoint}/invite`, "POST", {}),
                         "A new invitation was queued.",
                       )
                     }
@@ -324,9 +329,11 @@ export default function FamilyDetails({
                     className={secondaryClass}
                     onClick={() =>
                       void change(
-                        "/api/admin/accounts/reset",
-                        "POST",
-                        { category, email: account.email },
+                        () =>
+                          send("/api/admin/accounts/reset", "POST", {
+                            category,
+                            email: account.email,
+                          }),
                         "Password reset requested.",
                       )
                     }
@@ -335,27 +342,27 @@ export default function FamilyDetails({
                   </button>
                 )}
               </div>
-              {action &&
-                canChangeStatus(action.status) && (
-                  <form
-                    className="space-y-3 rounded-lg border border-border p-4"
-                    onSubmit={updateStatus}
-                  >
-                    <label className="grid gap-2 text-sm font-medium">
-                      Reason to {action.label.toLowerCase()} this account
-                      <textarea
-                        name="reason"
-                        required
-                        maxLength={500}
-                        className={inputClass}
-                        rows={2}
-                      />
-                    </label>
-                    <button disabled={busy} className={buttonClass}>
-                      Confirm {action.label.toLowerCase()}
-                    </button>
-                  </form>
-                )}
+              {action && canChangeStatus(action.status) && (
+                <form
+                  className="space-y-3 rounded-lg border border-border p-4"
+                  onSubmit={updateStatus}
+                >
+                  <label className="grid gap-2 text-sm font-medium">
+                    Reason to {action.label.toLowerCase()} this account
+                    <textarea
+                      autoFocus
+                      name="reason"
+                      required
+                      maxLength={500}
+                      className={inputClass}
+                      rows={2}
+                    />
+                  </label>
+                  <button disabled={busy} className={buttonClass}>
+                    Confirm {action.label.toLowerCase()}
+                  </button>
+                </form>
+              )}
               {detail.delivery && (
                 <p className="text-sm text-muted">
                   Latest email delivery · {detail.delivery.status}
