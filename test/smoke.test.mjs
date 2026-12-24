@@ -132,6 +132,17 @@ test("protected pages render skeletons for their own content", async () => {
     ["/admin/sessions", "Loading dashboard"],
     ["/admin/settings", "Loading dashboard"],
     ["/teacher/assignments", "Loading dashboard"],
+    ...[
+      "class/dashboard",
+      "class/roster",
+      "class/subjects",
+      "class/family-links",
+      "class/attendance",
+      "subject/dashboard",
+      "subject/roster",
+      "subject/attendance",
+    ].map((path) => [`/teacher/${path}`, "Loading dashboard"]),
+    ["/teacher/subject/profile", "Loading profile"],
     ["/student/fees", "Loading dashboard"],
     ["/student/subjects", "Loading dashboard"],
     ["/parent/fees", "Loading dashboard"],
@@ -140,6 +151,12 @@ test("protected pages render skeletons for their own content", async () => {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
     assert.ok((await response.text()).includes(`aria-label="${label}"`), path);
+  }
+});
+test("subject teaching has no class-only activity pages", async () => {
+  for (const activity of ["subjects", "family-links"]) {
+    const response = await fetch(`${base}/teacher/subject/${activity}`);
+    assert.equal(response.status, 404, activity);
   }
 });
 test("staff details no longer have a standalone edit route", async () => {

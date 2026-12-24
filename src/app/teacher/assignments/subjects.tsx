@@ -12,7 +12,7 @@ import {
   useAction,
   useResource,
 } from "@/components/operations/shared";
-import type { RosterStudent } from "./page";
+import type { RosterStudent } from "../teaching";
 
 type Offering = { subjectId: string; name: string; compulsory: boolean };
 type Subjects = {

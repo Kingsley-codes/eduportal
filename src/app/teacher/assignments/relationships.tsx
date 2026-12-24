@@ -13,7 +13,7 @@ import {
   useAction,
   useResource,
 } from "@/components/operations/shared";
-import type { RosterStudent } from "./page";
+import type { RosterStudent } from "../teaching";
 
 type FamilyLink = {
   studentId: string;

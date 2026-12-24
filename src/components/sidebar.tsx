@@ -1,7 +1,7 @@
 ﻿"use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   LayoutGrid,
   Users,
@@ -27,10 +27,14 @@ export default function Sidebar({
   links,
   wide,
   close,
+  footer,
+  confirmNavigation,
 }: {
   links: SidebarLink[];
   wide?: boolean;
   close?: () => void;
+  footer?: ReactNode;
+  confirmNavigation?: (href: string) => boolean;
 }) {
   const { category, account, school, logout } = usePortal();
   const pathname = usePathname();
@@ -43,6 +47,7 @@ export default function Sidebar({
   );
 
   async function signOut() {
+    if (confirmNavigation?.(`/${category}/login`) === false) return;
     setError("");
     setSigningOut(true);
     try {
@@ -98,7 +103,13 @@ export default function Sidebar({
               <Link
                 key={href}
                 href={href}
-                onClick={close}
+                onNavigate={(event) => {
+                  if (confirmNavigation?.(href) === false) {
+                    event.preventDefault();
+                    return;
+                  }
+                  close?.();
+                }}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-3 text-sm ${active ? "bg-tint font-semibold text-primary" : "text-muted hover:bg-background hover:text-foreground"}`}
               >
@@ -109,8 +120,12 @@ export default function Sidebar({
           })}
         </nav>
         <div className="mt-auto p-6">
+          {footer && <div className="mb-4">{footer}</div>}
           <Link
             href="/"
+            onNavigate={(event) => {
+              if (confirmNavigation?.("/") === false) event.preventDefault();
+            }}
             className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-primary"
           >
             School homepage <ArrowUpRight size={14} />

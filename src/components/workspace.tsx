@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
@@ -11,25 +11,31 @@ import Sidebar, { type SidebarLink } from "./sidebar";
 import Skeleton from "./skeleton";
 import { DashboardSkeleton, ProfileSkeleton } from "./portal-pages/skeletons";
 
+type WorkspaceShellProps = {
+  category: Category;
+  links: SidebarLink[];
+  wide?: boolean;
+  mobileNavigation?: boolean;
+  sidebarFooter?: (close?: () => void) => ReactNode;
+  confirmNavigation?: (href: string) => boolean;
+  children: ReactNode;
+};
+
 export default function Workspace({
   category,
   links,
   pageLoading,
   wide,
   mobileNavigation,
+  shell: Shell = WorkspaceShell,
   children,
-}: {
-  category: Category;
-  links: SidebarLink[];
+}: WorkspaceShellProps & {
   pageLoading?: ReactNode;
-  wide?: boolean;
-  mobileNavigation?: boolean;
-  children: ReactNode;
+  shell?: ComponentType<WorkspaceShellProps>;
 }) {
-  const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const pageClass = `mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 ${mobileNavigation ? "max-lg:pb-24" : ""}`;
-  const defaultLoading = pathname === `/${category}/profile` ? (
+  const defaultLoading = pathname.endsWith("/profile") ? (
     <ProfileSkeleton />
   ) : (
     <DashboardSkeleton admin={category === "admin"} />
@@ -81,53 +87,84 @@ export default function Workspace({
         </div>
       }
     >
-      <div className="min-h-screen lg:flex">
-        <div className="hidden lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0">
-          <Sidebar links={links} wide={wide} />
-        </div>
-        {open && (
-          <Dialog
-            drawer
-            label="Workspace navigation"
-            onClose={() => setOpen(false)}
-          >
-            <Sidebar links={links} close={() => setOpen(false)} />
-          </Dialog>
-        )}
-        <div className="min-w-0 flex-1">
-          <main id="main" className={pageClass}>
-            <button
-              type="button"
-              aria-label="Open navigation"
-              aria-haspopup="dialog"
-              onClick={() => setOpen(true)}
-              className="mb-4 inline-flex size-11 items-center justify-center rounded-lg border border-border bg-surface hover:bg-tint lg:hidden"
-            >
-              <Menu size={21} />
-            </button>
-            {children}
-          </main>
-          {mobileNavigation && (
-            <nav
-              aria-label="Mobile navigation"
-              className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t border-border bg-surface p-3 lg:hidden"
-            >
-              <Link
-                href={`/${category}/dashboard`}
-                className="p-3 text-sm font-semibold text-primary"
-              >
-                Home
-              </Link>
-              <Link
-                href={`/${category}/profile`}
-                className="p-3 text-sm font-semibold text-primary"
-              >
-                My profile
-              </Link>
-            </nav>
-          )}
-        </div>
-      </div>
+      <Shell
+        category={category}
+        links={links}
+        wide={wide}
+        mobileNavigation={mobileNavigation}
+      >
+        {children}
+      </Shell>
     </PortalProvider>
+  );
+}
+
+export function WorkspaceShell({
+  category,
+  links,
+  wide,
+  mobileNavigation,
+  sidebarFooter,
+  confirmNavigation,
+  children,
+}: WorkspaceShellProps) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const pageClass = `mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 ${mobileNavigation ? "max-lg:pb-24" : ""}`;
+
+  return (
+    <div className="min-h-screen lg:flex">
+      <div className="hidden lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0">
+        <Sidebar
+          links={links}
+          wide={wide}
+          footer={sidebarFooter?.()}
+          confirmNavigation={confirmNavigation}
+        />
+      </div>
+      {open && (
+        <Dialog drawer label="Workspace navigation" onClose={close}>
+          <Sidebar
+            links={links}
+            close={close}
+            footer={sidebarFooter?.(close)}
+            confirmNavigation={confirmNavigation}
+          />
+        </Dialog>
+      )}
+      <div className="min-w-0 flex-1">
+        <main id="main" className={pageClass}>
+          <button
+            type="button"
+            aria-label="Open navigation"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+            className="mb-4 inline-flex size-11 items-center justify-center rounded-lg border border-border bg-surface hover:bg-tint lg:hidden"
+          >
+            <Menu size={21} />
+          </button>
+          {children}
+        </main>
+        {mobileNavigation && (
+          <nav
+            aria-label="Mobile navigation"
+            className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t border-border bg-surface p-3 lg:hidden"
+          >
+            <Link
+              href={`/${category}/dashboard`}
+              className="p-3 text-sm font-semibold text-primary"
+            >
+              Home
+            </Link>
+            <Link
+              href={`/${category}/profile`}
+              className="p-3 text-sm font-semibold text-primary"
+            >
+              My profile
+            </Link>
+          </nav>
+        )}
+      </div>
+    </div>
   );
 }

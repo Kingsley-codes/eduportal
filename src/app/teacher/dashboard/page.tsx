@@ -1,1 +1,5 @@
-﻿export { default } from "@/components/portal-pages/dashboard";
+import TeacherOverview from "./overview";
+
+export default function TeacherDashboardPage() {
+  return <TeacherOverview />;
+}
