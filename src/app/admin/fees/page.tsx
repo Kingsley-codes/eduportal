@@ -49,9 +49,24 @@ type Fee = {
 };
 const statuses = ["draft", "submitted", "approved", "rejected", "superseded"];
 
-function canEditTerm(catalog: Catalog, sessionId: string, termId: string) {
+function canEditTerm(
+  catalog: Catalog,
+  sessionId: string,
+  termId: string,
+  revision = false,
+) {
   const session = catalog.sessions.find((item) => item._id === sessionId);
-  const term = session?.terms.find((item) => item._id === termId);
+  const termIndex =
+    session?.terms.findIndex((item) => item._id === termId) ?? -1;
+  const term = session?.terms[termIndex];
+  if (!session || !term || session.status === "closed") return false;
+  const activeIndex =
+    sessionId === catalog.school?.activeSessionId
+      ? session.terms.findIndex(
+          (item) => item._id === catalog.school?.activeTermId,
+        )
+      : -1;
+  if (termIndex === activeIndex) return !revision;
   const date = new Intl.DateTimeFormat("en", {
     timeZone: catalog.school?.timezone ?? "Africa/Lagos",
     year: "numeric",
@@ -61,12 +76,7 @@ function canEditTerm(catalog: Catalog, sessionId: string, termId: string) {
   const today = ["year", "month", "day"]
     .map((key) => date.find((entry) => entry.type === key)?.value)
     .join("-");
-  return Boolean(
-    term &&
-    session?.status !== "closed" &&
-    termId !== catalog.school?.activeTermId &&
-    term.start > today,
-  );
+  return termIndex > activeIndex && term.end >= today;
 }
 
 function FeeEditor({
@@ -146,7 +156,7 @@ function FeeEditor({
       saved();
     });
   }
-  const canSave = canEditTerm(catalog, sessionId, termId);
+  const canSave = canEditTerm(catalog, sessionId, termId, isRevision);
   return (
     <Dialog label="Fee structure editor" wide onClose={close}>
       <div className="space-y-4 p-5 sm:p-7">
@@ -289,8 +299,15 @@ function FeeEditor({
           </div>
           {termId && !canSave && (
             <p role="status" className="text-sm text-muted">
-              Choose an upcoming term to save a fee structure. Fees can be
-              changed before the term starts.
+              {isRevision
+                ? "Fee revisions are available before the term is activated."
+                : "Choose an upcoming term or the active term to save a fee structure."}
+            </p>
+          )}
+          {termId && termId === catalog.school?.activeTermId && canSave && (
+            <p className="text-sm text-muted">
+              During the active term, add fees for classes that are missing an
+              approved structure.
             </p>
           )}
           <Feedback error={action.error} />
@@ -330,7 +347,17 @@ function FeeDetails({
     (entry) => entry._id === item.sessionId,
   );
   const term = session?.terms.find((entry) => entry._id === item.termId);
-  const future = canEditTerm(catalog, item.sessionId, item.termId);
+  const editable = canEditTerm(
+    catalog,
+    item.sessionId,
+    item.termId,
+    Boolean(item.replaces),
+  );
+  const canRevise = canEditTerm(catalog, item.sessionId, item.termId, true);
+  const canReview =
+    item.status === "submitted" &&
+    superAdmin &&
+    canEditTerm(catalog, item.sessionId, item.termId);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -357,7 +384,7 @@ function FeeDetails({
             <h2 className="text-xl font-semibold">{item.scopeLabel}</h2>
             <p className="text-sm text-muted">
               {session?.name} · {term?.name}
-              {future ? "" : " · Read-only term"}
+              {editable ? "" : " · Read-only term"}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -412,19 +439,20 @@ function FeeDetails({
         {item.reason && (
           <p className="text-sm">Rejection reason · {item.reason}</p>
         )}
-        {future && (
+        {(editable || canReview) && (
           <div className="flex flex-wrap gap-2">
-            {(item.status === "draft" || item.status === "rejected") && (
-              <button className={secondaryClass} onClick={() => edit(false)}>
-                Edit draft
-              </button>
-            )}
-            {item.status === "approved" && (
+            {editable &&
+              (item.status === "draft" || item.status === "rejected") && (
+                <button className={secondaryClass} onClick={() => edit(false)}>
+                  Edit draft
+                </button>
+              )}
+            {item.status === "approved" && canRevise && (
               <button className={secondaryClass} onClick={() => edit(true)}>
                 Create revision
               </button>
             )}
-            {item.status === "draft" && (
+            {item.status === "draft" && editable && (
               <button
                 className={secondaryClass}
                 onClick={() => setDecision("submit")}
@@ -432,14 +460,16 @@ function FeeDetails({
                 Submit for review
               </button>
             )}
-            {item.status === "submitted" && superAdmin && (
+            {canReview && (
               <>
-                <button
-                  className={secondaryClass}
-                  onClick={() => setDecision("approve")}
-                >
-                  Approve
-                </button>
+                {editable && (
+                  <button
+                    className={secondaryClass}
+                    onClick={() => setDecision("approve")}
+                  >
+                    Approve
+                  </button>
+                )}
                 <button
                   className={secondaryClass}
                   onClick={() => setDecision("reject")}
@@ -470,7 +500,7 @@ function FeeDetails({
               <p className="text-sm">
                 {decision === "submit"
                   ? "Send this draft to the Super Admin for review."
-                  : "Publish the fee structure for its selected future term and class scope."}
+                  : "Publish the fee structure for the selected term and class scope."}
               </p>
             )}
             <Feedback error={action.error} />
@@ -530,7 +560,7 @@ export default function FeesPage() {
           </div>
         }
       >
-        Itemize fees by term and class. Submit future structures for approval.
+        Itemize fees by term and class and submit them for approval.
       </Heading>
       <Feedback
         error={catalog.error || fees.error}
@@ -591,10 +621,15 @@ export default function FeesPage() {
                     const session = catalog.data?.sessions.find(
                       (entry) => entry._id === item.sessionId,
                     );
+                    const revise = item.status === "approved";
                     const editable =
                       catalog.data &&
-                      canEditTerm(catalog.data, item.sessionId, item.termId);
-                    const revise = item.status === "approved";
+                      canEditTerm(
+                        catalog.data,
+                        item.sessionId,
+                        item.termId,
+                        revise || Boolean(item.replaces),
+                      );
                     return (
                       <RecordRow
                         key={item._id}

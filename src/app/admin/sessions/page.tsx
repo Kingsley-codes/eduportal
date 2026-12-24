@@ -895,7 +895,10 @@ export default function SessionsPage() {
                       ) : (
                         item.status !== "closed" &&
                         (canStart ||
-                          (activeIndex >= 0 && index === activeIndex + 1)) && (
+                          (activeIndex >= 0 && index === activeIndex + 1)) &&
+                        (catalog.data?.approvedFeeTermIds?.includes(
+                          term._id,
+                        ) ? (
                           <button
                             className={actionLink}
                             onClick={() =>
@@ -908,7 +911,11 @@ export default function SessionsPage() {
                           >
                             Activate term
                           </button>
-                        )
+                        ) : (
+                          <span className="text-xs text-muted">
+                            Approved fee structure required
+                          </span>
+                        ))
                       )}
                     </li>
                   ))}
@@ -951,8 +958,8 @@ export default function SessionsPage() {
             Activate {activation.label}?
           </h2>
           <p className="mb-4 text-sm text-muted">
-            The active term is used for student placement and its fees become
-            read-only.
+            The active term is used for student placement. Approved fees are
+            assessed, and fees for uncovered classes can be added later.
           </p>
           <Feedback error={action.error} />
           <button

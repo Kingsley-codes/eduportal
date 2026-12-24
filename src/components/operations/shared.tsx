@@ -37,6 +37,7 @@ export type Catalog = {
   departments: Department[];
   subjects: Subject[];
   sessions: AcademicSession[];
+  approvedFeeTermIds: string[];
   school: {
     activeSessionId?: string;
     activeTermId?: string;
