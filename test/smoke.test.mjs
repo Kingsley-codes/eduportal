@@ -125,12 +125,14 @@ test("protected pages render skeletons for their own content", async () => {
     ["/admin/students", "Loading staff directory"],
     ["/admin/parents", "Loading staff directory"],
     ["/parent/children", "Loading dashboard"],
+    ["/parent/communication", "Loading dashboard"],
     ["/admin/academics", "Loading dashboard"],
     ["/admin/audit", "Loading dashboard"],
     ["/admin/fees", "Loading dashboard"],
     ["/admin/fees/assessments", "Loading dashboard"],
     ["/admin/sessions", "Loading dashboard"],
     ["/admin/settings", "Loading dashboard"],
+    ["/admin/reports", "Loading dashboard"],
     ["/teacher/assignments", "Loading dashboard"],
     ...[
       "class/dashboard",
@@ -138,13 +140,21 @@ test("protected pages render skeletons for their own content", async () => {
       "class/subjects",
       "class/family-links",
       "class/attendance",
+      "class/coursework",
+      "class/reports",
+      "class/promotions",
+      "class/communication",
+      "class/notes",
       "subject/dashboard",
       "subject/roster",
       "subject/attendance",
+      "subject/coursework",
+      "subject/notes",
     ].map((path) => [`/teacher/${path}`, "Loading dashboard"]),
     ["/teacher/subject/profile", "Loading profile"],
     ["/student/fees", "Loading dashboard"],
     ["/student/subjects", "Loading dashboard"],
+    ["/student/coursework", "Loading dashboard"],
     ["/parent/fees", "Loading dashboard"],
   ];
   for (const [path, label] of pages) {
@@ -154,7 +164,7 @@ test("protected pages render skeletons for their own content", async () => {
   }
 });
 test("subject teaching has no class-only activity pages", async () => {
-  for (const activity of ["subjects", "family-links"]) {
+  for (const activity of ["subjects", "family-links", "reports", "promotions", "communication"]) {
     const response = await fetch(`${base}/teacher/subject/${activity}`);
     assert.equal(response.status, 404, activity);
   }

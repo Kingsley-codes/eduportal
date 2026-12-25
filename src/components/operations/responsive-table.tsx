@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+export const scrollTableClass =
+  "w-full min-w-max text-left text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_tbody_tr]:border-t [&_tbody_tr]:border-border";
+
 export function ResponsiveTable({
   label,
   className,

@@ -13,6 +13,9 @@ import {
 import { TeacherSubjects } from "./subjects";
 import { TeacherRelationships } from "./relationships";
 import { TeacherAttendance } from "./attendance";
+import { TeacherCoursework } from "./coursework";
+import { TeacherPromotions, TeacherReports } from "./reports";
+import { TeacherCommunication, TeacherNotes } from "./communication";
 import { TeachingFeedback, useTeaching } from "../teacher-workspace";
 import {
   activities,
@@ -137,6 +140,13 @@ function TeachingWorkspace({
           dirty={flag}
         />
       )}
+      {context.data && activity === "coursework" && (
+        <TeacherCoursework base={base} subject={subject} end={context.data.end} today={context.data.today} dirty={flag} />
+      )}
+      {context.data && activity === "reports" && <TeacherReports base={base} roster={context.data.roster} dirty={flag} />}
+      {context.data && activity === "promotions" && <TeacherPromotions base={base} roster={context.data.roster} dirty={flag} />}
+      {context.data && activity === "communication" && <TeacherCommunication base={base} />}
+      {context.data && activity === "notes" && <TeacherNotes base={base} roster={context.data.roster} subject={subject} />}
     </>
   );
 }

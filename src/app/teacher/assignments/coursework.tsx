@@ -1,0 +1,828 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
+import {
+  Feedback,
+  Field,
+  Select,
+  panel,
+  send,
+  useAction,
+  useResource,
+} from "@/components/operations/shared";
+import { scrollTableClass } from "@/components/operations/responsive-table";
+
+type Component = {
+  _id: string;
+  kind: "assignment" | "test" | "exam";
+  label: string;
+  maxUnits: number;
+  published: boolean;
+  publishedBefore: boolean;
+  task?: {
+    instructions: string;
+    deadline: string;
+    status: "draft" | "published";
+  };
+};
+type Book = {
+  _id: string;
+  subjectName: string;
+  version: number;
+  components: Component[];
+  average: number | null;
+  students: {
+    enrollmentId: string;
+    name: string;
+    admissionNumber: string;
+    total: number | null;
+    grade: string | null;
+    scores: { componentId: string; units: number; feedback?: string }[];
+  }[];
+};
+const marks = (units: number | null) =>
+  units === null ? "—" : String(Number((units / 100).toFixed(2)));
+const componentKinds = ["assignment", "test", "exam"] as const;
+
+function AssessmentForm({
+  base,
+  book,
+  saved,
+  dirty,
+}: {
+  base: string;
+  book?: Book;
+  saved: () => void;
+  dirty: (value: boolean) => void;
+}) {
+  const action = useAction();
+  const [rows, setRows] = useState(
+    () =>
+      book?.components.map((item) => ({
+        key: item._id,
+        label: item.label,
+        kind: item.kind,
+        marks: marks(item.maxUnits),
+      })) ?? [
+        {
+          key: "first",
+          label: "",
+          kind: "assignment" as Component["kind"],
+          marks: "",
+        },
+      ],
+  );
+  function change(key: string, patch: Partial<(typeof rows)[number]>) {
+    setRows((old) =>
+      old.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+    );
+    dirty(true);
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void action.run(async () => {
+      await send(`${base}/assessment`, "PATCH", {
+        version: book?.version ?? 0,
+        components: rows.map(({ label, kind, marks }) => ({
+          label,
+          kind,
+          marks,
+        })),
+      });
+      dirty(false);
+      saved();
+    });
+  }
+  return (
+    <form className={`${panel} space-y-4`} onSubmit={submit}>
+      <h2 className="font-semibold">Assessment structure</h2>
+      <p className="text-sm text-muted">
+        Allocate exactly 100 marks across up to five assignments, two tests, and
+        one exam.
+      </p>
+      {rows.map((row, index) => (
+        <div
+          key={row.key}
+          className="grid items-end gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]"
+        >
+          <Field
+            label={`Component ${index + 1}`}
+            value={row.label}
+            maxLength={80}
+            required
+            onChange={(event) => change(row.key, { label: event.target.value })}
+          />
+          <Select
+            label="Type"
+            value={row.kind}
+            onChange={(kind) =>
+              change(row.key, { kind: kind as Component["kind"] })
+            }
+          >
+            {componentKinds.map((kind) => (
+              <option key={kind} value={kind}>
+                {kind[0].toUpperCase() + kind.slice(1)}
+              </option>
+            ))}
+          </Select>
+          <Field
+            label="Maximum marks"
+            type="number"
+            min="0.01"
+            max="100"
+            step=".01"
+            value={row.marks}
+            required
+            onChange={(event) => change(row.key, { marks: event.target.value })}
+          />
+          <button
+            type="button"
+            className={secondaryClass}
+            disabled={rows.length < 2}
+            onClick={() => {
+              setRows(rows.filter(({ key }) => key !== row.key));
+              dirty(true);
+            }}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <p className="text-sm font-medium">
+        {rows.reduce(
+          (sum, row) => sum + Math.round(Number(row.marks) * 100),
+          0,
+        ) / 100}{" "}
+        / 100 marks
+      </p>
+      <Feedback error={action.error} />
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={secondaryClass}
+          disabled={rows.length >= 8}
+          onClick={() => {
+            setRows([
+              ...rows,
+              {
+                key: crypto.randomUUID(),
+                label: "",
+                kind: "assignment",
+                marks: "",
+              },
+            ]);
+            dirty(true);
+          }}
+        >
+          Add component
+        </button>
+        <button className={buttonClass} disabled={action.busy}>
+          Save structure
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function AssignmentForm({
+  path,
+  item,
+  version,
+  today,
+  end,
+  saved,
+  dirty,
+}: {
+  path: string;
+  item: Component;
+  version: number;
+  today: string;
+  end: string;
+  saved: () => void;
+  dirty: (value: boolean) => void;
+}) {
+  const action = useAction();
+  return (
+    <form
+      className={`${panel} space-y-3`}
+      onChange={() => dirty(true)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(
+          event.currentTarget,
+          (event.nativeEvent as SubmitEvent).submitter,
+        );
+        void action.run(async () => {
+          await send(`${path}/assignment`, "PATCH", {
+            instructions: form.get("instructions"),
+            deadline: form.get("deadline"),
+            status: form.get("status"),
+            version,
+          });
+          dirty(false);
+          saved();
+        });
+      }}
+    >
+      <h2 className="font-semibold">
+        Assignment · {item.task?.status ?? "Not created"}
+      </h2>
+      <label className="grid gap-2 text-sm font-medium">
+        Instructions
+        <textarea
+          name="instructions"
+          defaultValue={item.task?.instructions}
+          required
+          maxLength={4000}
+          rows={4}
+          className={inputClass}
+        />
+      </label>
+      <div className="max-w-xs">
+        <Field
+          label="Due date"
+          name="deadline"
+          type="date"
+          min={today}
+          max={end}
+          defaultValue={item.task?.deadline}
+          required
+        />
+      </div>
+      <Feedback error={action.error} />
+      <div className="flex flex-wrap gap-2">
+        {item.task?.status !== "published" && (
+          <button
+            className={secondaryClass}
+            name="status"
+            value="draft"
+            disabled={action.busy}
+          >
+            Save draft
+          </button>
+        )}
+        <button
+          className={buttonClass}
+          name="status"
+          value="published"
+          disabled={action.busy}
+        >
+          {item.task?.status === "published"
+            ? "Update assignment"
+            : "Publish assignment"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+type ImportPreview = {
+  version: number;
+  hash: string | null;
+  needsReason: boolean;
+  rows: {
+    row: number;
+    admissionNumber: string;
+    score: string;
+    name?: string;
+    enrollmentId?: string;
+    error: string;
+  }[];
+};
+
+function ImportScores({ path, saved }: { path: string; saved: () => void }) {
+  const action = useAction();
+  const [preview, setPreview] = useState<ImportPreview>();
+  function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = new FormData(event.currentTarget);
+    setPreview(undefined);
+    void action.run(async () =>
+      setPreview(
+        await api<ImportPreview>(`${path}/imports/preview`, {
+          method: "POST",
+          body,
+        }),
+      ),
+    );
+  }
+  function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!preview?.hash) return;
+    const reason = new FormData(event.currentTarget).get("reason");
+    void action.run(async () => {
+      await send(`${path}/imports/confirm`, "POST", {
+        version: preview.version,
+        hash: preview.hash,
+        changes: preview.rows.map((row) => ({
+          enrollmentId: row.enrollmentId,
+          marks: row.score,
+        })),
+        ...(preview.needsReason ? { reason } : {}),
+      });
+      saved();
+    });
+  }
+  return (
+    <details className={`${panel} space-y-3`}>
+      <summary className="cursor-pointer font-semibold">Import marks</summary>
+      <form className="flex flex-wrap items-end gap-3" onSubmit={upload}>
+        <Field
+          type="file"
+          label="Excel or Word score table"
+          name="file"
+          accept=".xlsx,.docx"
+          required
+        />
+        <button className={secondaryClass} disabled={action.busy}>
+          Preview import
+        </button>
+      </form>
+      <p className="text-sm text-muted">
+        Use the headings Admission Number and Score in the first worksheet or
+        table.
+      </p>
+      {preview && (
+        <form className="space-y-3" onSubmit={confirm}>
+          <div className="max-h-80 overflow-auto">
+            <table className={scrollTableClass}>
+              <thead className="bg-tint">
+                <tr>
+                  <th>Row</th>
+                  <th>Student</th>
+                  <th>Score</th>
+                  <th>Validation</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.rows.map((row) => (
+                  <tr key={row.row}>
+                    <td>{row.row}</td>
+                    <td>{row.name ?? row.admissionNumber}</td>
+                    <td>{row.score}</td>
+                    <td>{row.error || "Ready"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {preview.needsReason && (
+            <Field
+              label="Correction reason"
+              name="reason"
+              required
+              maxLength={500}
+            />
+          )}
+          <button
+            className={buttonClass}
+            disabled={action.busy || preview.rows.some(({ error }) => error)}
+          >
+            Confirm import
+          </button>
+        </form>
+      )}
+      <Feedback error={action.error} />
+    </details>
+  );
+}
+
+function ScoreForm({
+  path,
+  book,
+  item,
+  subject,
+  saved,
+  dirty,
+}: {
+  path: string;
+  book: Book;
+  item: Component;
+  subject: boolean;
+  saved: () => void;
+  dirty: (value: boolean) => void;
+}) {
+  const action = useAction();
+  const publishing = useAction();
+  const history = useResource<
+    { _id: string; action: string; timestamp: string; reason?: string }[]
+  >(item.publishedBefore ? `${path}/publication` : null);
+  const submissions = useResource<
+    { enrollmentId: string; submittedAt: string; imageCount: number }[]
+  >(
+    item.kind === "assignment" && item.task?.status === "published"
+      ? `${path}/submissions`
+      : null,
+  );
+  const [changed, setChanged] = useState<
+    Record<string, { marks: string; feedback?: string }>
+  >({});
+  const complete = book.students.filter((student) =>
+    student.scores.some(({ componentId }) => componentId === item._id),
+  ).length;
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = new FormData(event.currentTarget).get("reason");
+    void action.run(async () => {
+      await send(`${path}/scores`, "PATCH", {
+        version: book.version,
+        changes: Object.entries(changed).map(([enrollmentId, values]) => ({
+          enrollmentId,
+          ...values,
+        })),
+        ...(item.publishedBefore ? { reason } : {}),
+      });
+      dirty(false);
+      saved();
+    });
+  }
+  function publish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = new FormData(event.currentTarget).get("reason");
+    void publishing.run(async () => {
+      await send(`${path}/publication`, "PATCH", {
+        version: book.version,
+        published: !item.published,
+        ...(item.published ? { reason } : {}),
+      });
+      saved();
+    });
+  }
+  return (
+    <section className="space-y-4">
+      <form className={`${panel} space-y-3`} onSubmit={submit}>
+        <h2 className="font-semibold">
+          {item.label} · {marks(item.maxUnits)} marks
+        </h2>
+        <p className="text-sm text-muted">
+          {complete} of {book.students.length} recorded ·{" "}
+          {item.published ? "Published" : "Unpublished"}
+        </p>
+        <Feedback
+          error={submissions.error}
+          loading={submissions.loading}
+          retry={submissions.reload}
+        />
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className={scrollTableClass}>
+            <thead className="bg-tint">
+              <tr>
+                <th>Student</th>
+                <th>Score</th>
+                {item.task && <th>Submission</th>}
+                {subject && item.task && <th>Feedback</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {book.students.map((student) => {
+                const existing = student.scores.find(
+                  ({ componentId }) => componentId === item._id,
+                );
+                const submission = submissions.data?.find(
+                  ({ enrollmentId }) => enrollmentId === student.enrollmentId,
+                );
+                const row = changed[student.enrollmentId] ?? {
+                  marks: existing ? marks(existing.units) : "",
+                  feedback: existing?.feedback,
+                };
+                return (
+                  <tr key={student.enrollmentId}>
+                    <th scope="row">
+                      {student.name}
+                      <div className="text-xs font-normal text-muted">
+                        {student.admissionNumber}
+                      </div>
+                    </th>
+                    <td>
+                      {subject ? (
+                        <input
+                          className={`${inputClass} min-w-24`}
+                          aria-label={`Score for ${student.name}`}
+                          type="number"
+                          min="0"
+                          max={item.maxUnits / 100}
+                          step=".01"
+                          value={row.marks}
+                          onChange={(event) => {
+                            setChanged({
+                              ...changed,
+                              [student.enrollmentId]: {
+                                ...row,
+                                marks: event.target.value,
+                              },
+                            });
+                            dirty(true);
+                          }}
+                        />
+                      ) : (
+                        row.marks || "—"
+                      )}
+                    </td>
+                    {item.task && (
+                      <td>
+                        {submission
+                          ? Array.from(
+                              { length: submission.imageCount },
+                              (_, index) => (
+                                <a
+                                  className="mr-3 text-primary underline"
+                                  key={index}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  href={`${path}/submissions/${student.enrollmentId}/photos/${index}`}
+                                >
+                                  Image {index + 1}
+                                </a>
+                              ),
+                            )
+                          : "Pending"}
+                      </td>
+                    )}
+                    {subject && item.task && (
+                      <td>
+                        <textarea
+                          className={inputClass}
+                          aria-label={`Feedback for ${student.name}`}
+                          value={row.feedback ?? ""}
+                          maxLength={2000}
+                          onChange={(event) => {
+                            setChanged({
+                              ...changed,
+                              [student.enrollmentId]: {
+                                ...row,
+                                feedback: event.target.value,
+                              },
+                            });
+                            dirty(true);
+                          }}
+                        />
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {subject && book.students.length > 0 && (
+          <>
+            {item.publishedBefore && (
+              <Field
+                label="Correction reason"
+                name="reason"
+                maxLength={500}
+                required
+              />
+            )}
+            <Feedback error={action.error} />
+            <button
+              className={buttonClass}
+              disabled={action.busy || !Object.keys(changed).length}
+            >
+              Save marks
+            </button>
+          </>
+        )}
+      </form>
+      {(!subject || item.kind !== "exam") && (
+        <form className={`${panel} space-y-3`} onSubmit={publish}>
+          <h2 className="font-semibold">Score publication</h2>
+          {item.published && (
+            <Field
+              label="Unpublication reason"
+              name="reason"
+              maxLength={500}
+              required
+            />
+          )}
+          <Feedback error={publishing.error} />
+          <button
+            className={secondaryClass}
+            disabled={
+              publishing.busy ||
+              Boolean(Object.keys(changed).length) ||
+              (!item.published &&
+                (!complete || complete !== book.students.length))
+            }
+          >
+            {item.published ? "Unpublish scores" : "Publish scores"}
+          </button>
+        </form>
+      )}
+      {subject && <ImportScores path={path} saved={saved} />}
+      {item.publishedBefore && (
+        <details className={panel}>
+          <summary className="cursor-pointer font-semibold">
+            Publication history
+          </summary>
+          <Feedback
+            error={history.error}
+            loading={history.loading}
+            retry={history.reload}
+          />
+          <ul className="mt-3 divide-y divide-border">
+            {history.data?.map((event) => (
+              <li className="py-2 text-sm" key={event._id}>
+                <span className="capitalize">{event.action}</span> ·{" "}
+                {new Date(event.timestamp).toLocaleString()}
+                {event.reason && <p className="text-muted">{event.reason}</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+export function TeacherCoursework({
+  base,
+  subject,
+  today,
+  end,
+  dirty,
+}: {
+  base: string;
+  subject: boolean;
+  today: string;
+  end: string;
+  dirty: (value: boolean) => void;
+}) {
+  const resource = useResource<Book[]>(`${base}/coursework`, true);
+  const [bookId, setBookId] = useState("");
+  const [componentId, setComponentId] = useState("");
+  const [configure, setConfigure] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [unsaved, setUnsaved] = useState(false);
+  function flag(value: boolean) {
+    setUnsaved(value);
+    dirty(value);
+  }
+  function switchView(action: () => void) {
+    if (unsaved && !window.confirm("Discard your unsaved changes?")) return;
+    flag(false);
+    action();
+  }
+  const book =
+    resource.data?.find((item) => item._id === bookId) ?? resource.data?.[0];
+  const component = book?.components.find((item) => item._id === componentId);
+  function saved() {
+    flag(false);
+    setNotice("Changes saved.");
+    resource.reload();
+  }
+  return (
+    <div className="space-y-4">
+      <Feedback
+        error={resource.error}
+        loading={resource.loading}
+        retry={resource.reload}
+        notice={notice}
+      />
+      {resource.data && subject && (configure || !book) && (
+        <AssessmentForm
+          key={book?.version ?? 0}
+          base={base}
+          book={book}
+          dirty={flag}
+          saved={() => {
+            setConfigure(false);
+            saved();
+          }}
+        />
+      )}
+      {resource.data && !book && !subject && (
+        <p className={panel}>
+          Subject teachers have not configured assessments for this class.
+        </p>
+      )}
+      {book && !configure && (
+        <>
+          <section className={`${panel} flex flex-wrap items-end gap-3`}>
+            {!subject && (
+              <Select
+                label="Subject"
+                value={book._id}
+                onChange={(id) =>
+                  switchView(() => {
+                    setBookId(id);
+                    setComponentId("");
+                  })
+                }
+              >
+                {resource.data!.map((item) => (
+                  <option key={item._id} value={item._id}>
+                    {item.subjectName}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Select
+              label="Assessment"
+              value={componentId}
+              onChange={(id) => switchView(() => setComponentId(id))}
+            >
+              <option value="">Performance summary</option>
+              {book.components.map((item) => (
+                <option key={item._id} value={item._id}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+            {subject &&
+              !book.components.some(
+                (item) => item.task || item.publishedBefore,
+              ) &&
+              !book.students.some((item) => item.scores.length > 0) && (
+                <button
+                  type="button"
+                  className={secondaryClass}
+                  onClick={() => switchView(() => setConfigure(true))}
+                >
+                  Edit structure
+                </button>
+              )}
+          </section>
+          {component ? (
+            <div className="space-y-4" key={`${component._id}-${book.version}`}>
+              {component.kind === "assignment" &&
+                (subject ? (
+                  <AssignmentForm
+                    path={`${base}/coursework/${book._id}/components/${component._id}`}
+                    item={component}
+                    version={book.version}
+                    today={today}
+                    end={end}
+                    saved={saved}
+                    dirty={flag}
+                  />
+                ) : (
+                  component.task && (
+                    <section className={panel}>
+                      <h2 className="font-semibold">
+                        {component.label} · {component.task.status}
+                      </h2>
+                      <p className="mt-2 whitespace-pre-wrap text-sm">
+                        {component.task.instructions}
+                      </p>
+                      <p className="mt-2 text-sm text-muted">
+                        Due {component.task.deadline}
+                      </p>
+                    </section>
+                  )
+                ))}
+              <ScoreForm
+                path={`${base}/coursework/${book._id}/components/${component._id}`}
+                book={book}
+                item={component}
+                subject={subject}
+                saved={saved}
+                dirty={flag}
+              />
+            </div>
+          ) : (
+            <section className={`${panel} space-y-3`}>
+              <h2 className="font-semibold">{book.subjectName} performance</h2>
+              <p className="text-sm text-muted">
+                Average of complete totals · {marks(book.average)}
+              </p>
+              <div className="overflow-x-auto">
+                <table className={scrollTableClass}>
+                  <thead className="bg-tint">
+                    <tr>
+                      <th>Student</th>
+                      {book.components.map((item) => (
+                        <th key={item._id}>{item.label}</th>
+                      ))}
+                      <th>Total</th>
+                      <th>Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {book.students.map((student) => (
+                      <tr key={student.enrollmentId}>
+                        <th scope="row">{student.name}</th>
+                        {book.components.map((item) => (
+                          <td key={item._id}>
+                            {marks(
+                              student.scores.find(
+                                ({ componentId }) => componentId === item._id,
+                              )?.units ?? null,
+                            )}
+                          </td>
+                        ))}
+                        <td>{marks(student.total)}</td>
+                        <td>{student.grade ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,4 +1,14 @@
-import { BookOpen, CalendarCheck, Link2, Users } from "lucide-react";
+import {
+  BookOpen,
+  CalendarCheck,
+  ClipboardList,
+  FileText,
+  GraduationCap,
+  Link2,
+  MessageSquare,
+  NotebookPen,
+  Users,
+} from "lucide-react";
 
 export type TeachingRole = "class" | "subject";
 
@@ -30,13 +40,28 @@ export const activities = {
   subjects: { label: "Subjects", icon: BookOpen },
   "family-links": { label: "Family links", icon: Link2 },
   attendance: { label: "Attendance", icon: CalendarCheck },
+  coursework: { label: "Coursework and scores", icon: ClipboardList },
+  reports: { label: "Report cards", icon: FileText },
+  promotions: { label: "Promotion", icon: GraduationCap },
+  communication: { label: "Communication", icon: MessageSquare },
+  notes: { label: "Student notes", icon: NotebookPen },
 };
 
 export type Activity = keyof typeof activities;
 
 export const roleActivities: Record<TeachingRole, readonly Activity[]> = {
-  class: ["roster", "subjects", "family-links", "attendance"],
-  subject: ["roster", "attendance"],
+  class: [
+    "roster",
+    "subjects",
+    "family-links",
+    "attendance",
+    "coursework",
+    "reports",
+    "promotions",
+    "communication",
+    "notes",
+  ],
+  subject: ["roster", "attendance", "coursework", "notes"],
 };
 
 export function isTeachingRole(value: string): value is TeachingRole {

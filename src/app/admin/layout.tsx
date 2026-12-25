@@ -3,6 +3,7 @@
 import {
   BookOpen,
   CalendarDays,
+  FileText,
   GraduationCap,
   LayoutGrid,
   ListChecks,
@@ -50,6 +51,12 @@ const links: SidebarLink[] = [
     href: "/admin/sessions",
     label: "Sessions and terms",
     icon: CalendarDays,
+    requiredRoles: ["superadmin", "records"],
+  },
+  {
+    href: "/admin/reports",
+    label: "Report cards",
+    icon: FileText,
     requiredRoles: ["superadmin", "records"],
   },
   {
