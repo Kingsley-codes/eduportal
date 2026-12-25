@@ -8,6 +8,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { usePortal } from "@/components/portal-context";
+import StudentScores from "@/components/operations/student-scores";
 import { roleLabel } from "@/lib/api";
 export default function Dashboard() {
   const { account, category, school } = usePortal();
@@ -78,6 +79,7 @@ export default function Dashboard() {
           <CheckCircle2 size={18} /> Active school account
         </span>
       </section>
+      {category === "student" && <StudentScores />}
       <h2 className="mb-5 text-lg font-semibold">Your workspace</h2>
       <div className="grid gap-5 md:grid-cols-2">
         {links.map(({ href, title, description, icon: Icon }) => (

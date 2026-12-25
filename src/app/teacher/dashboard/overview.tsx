@@ -7,6 +7,7 @@ import { usePortal } from "@/components/portal-context";
 import { RoleSwitch, TeachingFeedback, useTeaching } from "../teacher-workspace";
 import {
   activities,
+  activityLabel,
   assignmentLabel,
   roleActivities,
   roleNames,
@@ -43,7 +44,7 @@ export default function TeacherOverview({ requestedRole }: { requestedRole?: Tea
           </section>
           <div className="grid gap-4 sm:grid-cols-2">
             {roleActivities[role].map((activity) => {
-              const { icon: Icon, label } = activities[activity];
+              const { icon: Icon } = activities[activity];
               return (
                 <Link
                   key={activity}
@@ -51,7 +52,7 @@ export default function TeacherOverview({ requestedRole }: { requestedRole?: Tea
                   className={`${panel} flex items-center gap-3 font-semibold hover:border-primary`}
                 >
                   <Icon size={20} className="text-primary" aria-hidden="true" />
-                  {label}
+                  {activityLabel(activity, role)}
                   <ArrowUpRight size={18} className="ml-auto text-primary" aria-hidden="true" />
                 </Link>
               );

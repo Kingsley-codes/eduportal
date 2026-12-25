@@ -148,6 +148,7 @@ test("protected pages render skeletons for their own content", async () => {
       "subject/dashboard",
       "subject/roster",
       "subject/attendance",
+      "subject/assignments",
       "subject/coursework",
       "subject/notes",
     ].map((path) => [`/teacher/${path}`, "Loading dashboard"]),
@@ -168,6 +169,10 @@ test("subject teaching has no class-only activity pages", async () => {
     const response = await fetch(`${base}/teacher/subject/${activity}`);
     assert.equal(response.status, 404, activity);
   }
+});
+test("assignment creation is a subject-teacher activity", async () => {
+  const response = await fetch(`${base}/teacher/class/assignments`);
+  assert.equal(response.status, 404);
 });
 test("staff details no longer have a standalone edit route", async () => {
   for (const category of ["teacher", "admin"]) {

@@ -226,8 +226,13 @@ function AssignmentForm({
       }}
     >
       <h2 className="font-semibold">
-        Assignment · {item.task?.status ?? "Not created"}
+        {item.task ? item.label : `Create ${item.label}`}
       </h2>
+      <p className="text-sm text-muted">
+        {marks(item.maxUnits)} marks
+        {item.task &&
+          (item.task.status === "published" ? " · Published" : " · Draft")}
+      </p>
       <label className="grid gap-2 text-sm font-medium">
         Instructions
         <textarea
@@ -274,6 +279,159 @@ function AssignmentForm({
         </button>
       </div>
     </form>
+  );
+}
+
+function canEditAssessment(book: Book) {
+  return (
+    !book.components.some((item) => item.task || item.publishedBefore) &&
+    !book.students.some((item) => item.scores.length > 0)
+  );
+}
+
+export function StudentAssignments({
+  base,
+  today,
+  end,
+  dirty,
+}: {
+  base: string;
+  today: string;
+  end: string;
+  dirty: (value: boolean) => void;
+}) {
+  const resource = useResource<Book[]>(`${base}/coursework`, true);
+  const [componentId, setComponentId] = useState("");
+  const [configure, setConfigure] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+  const [notice, setNotice] = useState("");
+  const book = resource.data?.[0];
+  const slots =
+    book?.components.filter(({ kind }) => kind === "assignment") ?? [];
+  const current = slots.find(({ _id }) => _id === componentId);
+  const canConfigure = !book || canEditAssessment(book);
+
+  function flag(value: boolean) {
+    setUnsaved(value);
+    dirty(value);
+  }
+
+  function closeEditor() {
+    if (unsaved && !window.confirm("Discard your unsaved changes?")) return;
+    flag(false);
+    setComponentId("");
+    setConfigure(false);
+  }
+
+  function saved(message: string) {
+    flag(false);
+    setComponentId("");
+    setConfigure(false);
+    setNotice(message);
+    resource.reload();
+  }
+
+  return (
+    <div className="space-y-4">
+      <Feedback
+        error={resource.error}
+        loading={resource.loading}
+        retry={resource.reload}
+        notice={notice}
+      />
+      {(configure || current) && (
+        <button type="button" className={secondaryClass} onClick={closeEditor}>
+          Back to assignments
+        </button>
+      )}
+      {configure ? (
+        <AssessmentForm
+          base={base}
+          book={book}
+          dirty={flag}
+          saved={() => saved("Assessment structure saved.")}
+        />
+      ) : current && book ? (
+        <AssignmentForm
+          key={`${book.version}-${current._id}`}
+          path={`${base}/coursework/${book._id}/components/${current._id}`}
+          item={current}
+          version={book.version}
+          today={today}
+          end={end}
+          dirty={flag}
+          saved={() => saved("Assignment saved.")}
+        />
+      ) : (
+        resource.data && (
+          <section className={`${panel} space-y-4`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-semibold">
+                {book
+                  ? `${book.subjectName} assignments`
+                  : "Set up assignments"}
+              </h2>
+              {canConfigure && (
+                <button
+                  type="button"
+                  className={slots.length ? secondaryClass : buttonClass}
+                  onClick={() => {
+                    setNotice("");
+                    setConfigure(true);
+                  }}
+                >
+                  {book
+                    ? "Edit assessment structure"
+                    : "Set up assessment structure"}
+                </button>
+              )}
+            </div>
+            {slots.length > 0 ? (
+              <div className="space-y-2">
+                <p className="text-sm text-muted">
+                  Published assignments appear in the students’ Coursework page.
+                </p>
+                <ul className="divide-y divide-border">
+                  {slots.map((item) => (
+                    <li
+                      key={item._id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <div>
+                        <h3 className="font-medium">{item.label}</h3>
+                        <p className="text-sm text-muted">
+                          {marks(item.maxUnits)} marks ·{" "}
+                          {item.task
+                            ? `${item.task.status === "published" ? "Published" : "Draft"} · Due ${item.task.deadline}`
+                            : "Available to create"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={item.task ? secondaryClass : buttonClass}
+                        aria-label={`${item.task ? "Edit" : "Create"} assignment for ${item.label}`}
+                        onClick={() => {
+                          setNotice("");
+                          setComponentId(item._id);
+                        }}
+                      >
+                        {item.task ? "Edit assignment" : "Create assignment"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-sm text-muted">
+                {canConfigure
+                  ? "Add an Assignment component with its title and maximum marks. After saving the structure, you can add instructions and a due date."
+                  : "This assessment structure has no assignment components. Existing marks lock the structure for this term."}
+              </p>
+            )}
+          </section>
+        )
+      )}
+    </div>
   );
 }
 
@@ -388,6 +546,12 @@ function ImportScores({ path, saved }: { path: string; saved: () => void }) {
   );
 }
 
+function recordedCount(book: Book, componentId: string) {
+  return book.students.filter((student) =>
+    student.scores.some((score) => score.componentId === componentId),
+  ).length;
+}
+
 function ScoreForm({
   path,
   book,
@@ -418,9 +582,7 @@ function ScoreForm({
   const [changed, setChanged] = useState<
     Record<string, { marks: string; feedback?: string }>
   >({});
-  const complete = book.students.filter((student) =>
-    student.scores.some(({ componentId }) => componentId === item._id),
-  ).length;
+  const complete = recordedCount(book, item._id);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = new FormData(event.currentTarget).get("reason");
@@ -449,8 +611,40 @@ function ScoreForm({
       saved();
     });
   }
+  const publication = (!subject || item.kind !== "exam") && (
+    <form className={`${panel} space-y-3`} onSubmit={publish}>
+      <h2 className="font-semibold">Score publication · {item.label}</h2>
+      <p className="text-sm text-muted">
+        {item.published
+          ? "Students can see their own score for this assessment."
+          : complete && complete === book.students.length
+            ? "Publishing makes this assessment’s scores visible to students."
+            : "Enter a score for every student in this subject before publishing."}
+      </p>
+      {item.published && (
+        <Field
+          label="Unpublication reason"
+          name="reason"
+          maxLength={500}
+          required
+        />
+      )}
+      <Feedback error={publishing.error} />
+      <button
+        className={item.published ? secondaryClass : buttonClass}
+        disabled={
+          publishing.busy ||
+          Boolean(Object.keys(changed).length) ||
+          (!item.published && (!complete || complete !== book.students.length))
+        }
+      >
+        {item.published ? "Unpublish scores" : "Publish scores"}
+      </button>
+    </form>
+  );
   return (
     <section className="space-y-4">
+      {!subject && publication}
       <form className={`${panel} space-y-3`} onSubmit={submit}>
         <h2 className="font-semibold">
           {item.label} · {marks(item.maxUnits)} marks
@@ -567,6 +761,11 @@ function ScoreForm({
         </div>
         {subject && book.students.length > 0 && (
           <>
+            {!item.published && (
+              <p className="text-sm text-muted">
+                Saved scores are visible to staff until they are published.
+              </p>
+            )}
             {item.publishedBefore && (
               <Field
                 label="Correction reason"
@@ -580,36 +779,12 @@ function ScoreForm({
               className={buttonClass}
               disabled={action.busy || !Object.keys(changed).length}
             >
-              Save marks
+              Save scores
             </button>
           </>
         )}
       </form>
-      {(!subject || item.kind !== "exam") && (
-        <form className={`${panel} space-y-3`} onSubmit={publish}>
-          <h2 className="font-semibold">Score publication</h2>
-          {item.published && (
-            <Field
-              label="Unpublication reason"
-              name="reason"
-              maxLength={500}
-              required
-            />
-          )}
-          <Feedback error={publishing.error} />
-          <button
-            className={secondaryClass}
-            disabled={
-              publishing.busy ||
-              Boolean(Object.keys(changed).length) ||
-              (!item.published &&
-                (!complete || complete !== book.students.length))
-            }
-          >
-            {item.published ? "Unpublish scores" : "Publish scores"}
-          </button>
-        </form>
-      )}
+      {subject && publication}
       {subject && <ImportScores path={path} saved={saved} />}
       {item.publishedBefore && (
         <details className={panel}>
@@ -718,45 +893,50 @@ export function TeacherCoursework({
                 ))}
               </Select>
             )}
-            <Select
-              label="Assessment"
-              value={componentId}
-              onChange={(id) => switchView(() => setComponentId(id))}
-            >
-              <option value="">Performance summary</option>
-              {book.components.map((item) => (
-                <option key={item._id} value={item._id}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-            {subject &&
-              !book.components.some(
-                (item) => item.task || item.publishedBefore,
-              ) &&
-              !book.students.some((item) => item.scores.length > 0) && (
-                <button
-                  type="button"
-                  className={secondaryClass}
-                  onClick={() => switchView(() => setConfigure(true))}
-                >
-                  Edit structure
-                </button>
-              )}
+            {component && (
+              <Select
+                label="Assessment"
+                value={componentId}
+                onChange={(id) => switchView(() => setComponentId(id))}
+              >
+                <option value="">All assessments</option>
+                {book.components.map((item) => (
+                  <option key={item._id} value={item._id}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+            {subject && canEditAssessment(book) && (
+              <button
+                type="button"
+                className={secondaryClass}
+                onClick={() => switchView(() => setConfigure(true))}
+              >
+                Edit structure
+              </button>
+            )}
           </section>
           {component ? (
             <div className="space-y-4" key={`${component._id}-${book.version}`}>
               {component.kind === "assignment" &&
                 (subject ? (
-                  <AssignmentForm
-                    path={`${base}/coursework/${book._id}/components/${component._id}`}
-                    item={component}
-                    version={book.version}
-                    today={today}
-                    end={end}
-                    saved={saved}
-                    dirty={flag}
-                  />
+                  <details className="space-y-3">
+                    <summary className="cursor-pointer font-medium">
+                      {component.task
+                        ? "Assignment instructions and deadline"
+                        : "Set up assignment instructions"}
+                    </summary>
+                    <AssignmentForm
+                      path={`${base}/coursework/${book._id}/components/${component._id}`}
+                      item={component}
+                      version={book.version}
+                      today={today}
+                      end={end}
+                      saved={saved}
+                      dirty={flag}
+                    />
+                  </details>
                 ) : (
                   component.task && (
                     <section className={panel}>
@@ -782,44 +962,98 @@ export function TeacherCoursework({
               />
             </div>
           ) : (
-            <section className={`${panel} space-y-3`}>
-              <h2 className="font-semibold">{book.subjectName} performance</h2>
-              <p className="text-sm text-muted">
-                Average of complete totals · {marks(book.average)}
-              </p>
-              <div className="overflow-x-auto">
-                <table className={scrollTableClass}>
-                  <thead className="bg-tint">
-                    <tr>
-                      <th>Student</th>
-                      {book.components.map((item) => (
-                        <th key={item._id}>{item.label}</th>
-                      ))}
-                      <th>Total</th>
-                      <th>Grade</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {book.students.map((student) => (
-                      <tr key={student.enrollmentId}>
-                        <th scope="row">{student.name}</th>
-                        {book.components.map((item) => (
-                          <td key={item._id}>
-                            {marks(
-                              student.scores.find(
-                                ({ componentId }) => componentId === item._id,
-                              )?.units ?? null,
-                            )}
-                          </td>
-                        ))}
-                        <td>{marks(student.total)}</td>
-                        <td>{student.grade ?? "—"}</td>
+            <>
+              <section className={`${panel} space-y-3`}>
+                <h2 className="font-semibold">
+                  {book.subjectName} assessments
+                </h2>
+                <div className="overflow-x-auto">
+                  <table className={scrollTableClass}>
+                    <thead className="bg-tint">
+                      <tr>
+                        <th>Assessment</th>
+                        <th>Type</th>
+                        <th>Scores entered</th>
+                        <th>Visibility</th>
+                        <th>Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+                    </thead>
+                    <tbody>
+                      {book.components.map((item) => (
+                        <tr key={item._id}>
+                          <th scope="row">
+                            {item.label}
+                            <span className="mt-1 block text-xs font-normal text-muted">
+                              {marks(item.maxUnits)} marks
+                            </span>
+                          </th>
+                          <td className="capitalize">{item.kind}</td>
+                          <td>
+                            {recordedCount(book, item._id)} /{" "}
+                            {book.students.length}
+                          </td>
+                          <td>
+                            {item.published ? "Published" : "Unpublished"}
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className={secondaryClass}
+                              aria-label={`${subject ? "Enter scores" : "Review scores"} for ${item.label}`}
+                              onClick={() =>
+                                switchView(() => setComponentId(item._id))
+                              }
+                            >
+                              {subject ? "Enter scores" : "Review scores"}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+              <section className={`${panel} space-y-3`}>
+                <h2 className="font-semibold">
+                  {book.subjectName} performance
+                </h2>
+                <p className="text-sm text-muted">
+                  Average of complete totals · {marks(book.average)}
+                </p>
+                <div className="overflow-x-auto">
+                  <table className={scrollTableClass}>
+                    <thead className="bg-tint">
+                      <tr>
+                        <th>Student</th>
+                        {book.components.map((item) => (
+                          <th key={item._id}>{item.label}</th>
+                        ))}
+                        <th>Total</th>
+                        <th>Grade</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {book.students.map((student) => (
+                        <tr key={student.enrollmentId}>
+                          <th scope="row">{student.name}</th>
+                          {book.components.map((item) => (
+                            <td key={item._id}>
+                              {marks(
+                                student.scores.find(
+                                  ({ componentId }) => componentId === item._id,
+                                )?.units ?? null,
+                              )}
+                            </td>
+                          ))}
+                          <td>{marks(student.total)}</td>
+                          <td>{student.grade ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
           )}
         </>
       )}

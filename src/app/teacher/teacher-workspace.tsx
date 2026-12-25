@@ -17,6 +17,7 @@ import { Feedback, useResource } from "@/components/operations/shared";
 import { secondaryClass } from "@/lib/api";
 import {
   activities,
+  activityLabel,
   isTeachingRole,
   roleActivities,
   roleNames,
@@ -142,6 +143,7 @@ function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
         overview,
         ...roleActivities[role].map((activity) => ({
           ...activities[activity],
+          label: activityLabel(activity, role),
           href: teachingHref(role, activity),
         })),
         { ...profileLink, href: teachingHref(role, "profile") },

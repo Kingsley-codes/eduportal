@@ -2,6 +2,7 @@ import {
   BookOpen,
   CalendarCheck,
   ClipboardList,
+  FilePlus2,
   FileText,
   GraduationCap,
   Link2,
@@ -40,6 +41,7 @@ export const activities = {
   subjects: { label: "Subjects", icon: BookOpen },
   "family-links": { label: "Family links", icon: Link2 },
   attendance: { label: "Attendance", icon: CalendarCheck },
+  assignments: { label: "Student assignments", icon: FilePlus2 },
   coursework: { label: "Coursework and scores", icon: ClipboardList },
   reports: { label: "Report cards", icon: FileText },
   promotions: { label: "Promotion", icon: GraduationCap },
@@ -49,19 +51,25 @@ export const activities = {
 
 export type Activity = keyof typeof activities;
 
+export function activityLabel(activity: Activity, role?: TeachingRole) {
+  if (activity === "coursework")
+    return role === "class" ? "Review and publish scores" : "Coursework and score entry";
+  return activities[activity].label;
+}
+
 export const roleActivities: Record<TeachingRole, readonly Activity[]> = {
   class: [
+    "coursework",
     "roster",
     "subjects",
     "family-links",
     "attendance",
-    "coursework",
     "reports",
     "promotions",
     "communication",
     "notes",
   ],
-  subject: ["roster", "attendance", "coursework", "notes"],
+  subject: ["assignments", "coursework", "roster", "attendance", "notes"],
 };
 
 export function isTeachingRole(value: string): value is TeachingRole {

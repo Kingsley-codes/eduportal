@@ -13,12 +13,12 @@ import {
 import { TeacherSubjects } from "./subjects";
 import { TeacherRelationships } from "./relationships";
 import { TeacherAttendance } from "./attendance";
-import { TeacherCoursework } from "./coursework";
+import { StudentAssignments, TeacherCoursework } from "./coursework";
 import { TeacherPromotions, TeacherReports } from "./reports";
 import { TeacherCommunication, TeacherNotes } from "./communication";
 import { TeachingFeedback, useTeaching } from "../teacher-workspace";
 import {
-  activities,
+  activityLabel,
   assignmentLabel,
   roleNames,
   type Activity,
@@ -143,6 +143,14 @@ function TeachingWorkspace({
       {context.data && activity === "coursework" && (
         <TeacherCoursework base={base} subject={subject} end={context.data.end} today={context.data.today} dirty={flag} />
       )}
+      {context.data && subject && activity === "assignments" && (
+        <StudentAssignments
+          base={base}
+          today={context.data.today}
+          end={context.data.end}
+          dirty={flag}
+        />
+      )}
       {context.data && activity === "reports" && <TeacherReports base={base} roster={context.data.roster} dirty={flag} />}
       {context.data && activity === "promotions" && <TeacherPromotions base={base} roster={context.data.roster} dirty={flag} />}
       {context.data && activity === "communication" && <TeacherCommunication base={base} />}
@@ -161,7 +169,7 @@ export default function TeacherActivity({
   const { role, assignment, assignments, chooseAssignment } = useTeaching();
   return (
     <div className="space-y-5">
-      <Heading title={activities[activity].label} />
+      <Heading title={activityLabel(activity, requestedRole ?? role)} />
       <TeachingFeedback requestedRole={requestedRole} />
       {assignment && (!requestedRole || requestedRole === role) && (
         <>
