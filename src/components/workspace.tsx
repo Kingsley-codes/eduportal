@@ -7,13 +7,14 @@ import { Menu } from "lucide-react";
 import type { Category } from "@/lib/api";
 import Dialog from "./dialog";
 import PortalProvider from "./portal-context";
-import Sidebar, { type SidebarLink } from "./sidebar";
+import Sidebar, { type SidebarArea, type SidebarLink } from "./sidebar";
 import Skeleton from "./skeleton";
 import { DashboardSkeleton, ProfileSkeleton } from "./portal-pages/skeletons";
 
 type WorkspaceShellProps = {
   category: Category;
   links: SidebarLink[];
+  areas?: SidebarArea[];
   wide?: boolean;
   mobileNavigation?: boolean;
   sidebarFooter?: (close?: () => void) => ReactNode;
@@ -24,6 +25,7 @@ type WorkspaceShellProps = {
 export default function Workspace({
   category,
   links,
+  areas,
   pageLoading,
   wide,
   mobileNavigation,
@@ -90,6 +92,7 @@ export default function Workspace({
       <Shell
         category={category}
         links={links}
+        areas={areas}
         wide={wide}
         mobileNavigation={mobileNavigation}
       >
@@ -102,6 +105,7 @@ export default function Workspace({
 export function WorkspaceShell({
   category,
   links,
+  areas,
   wide,
   mobileNavigation,
   sidebarFooter,
@@ -117,6 +121,7 @@ export function WorkspaceShell({
       <div className="hidden lg:sticky lg:top-0 lg:block lg:h-dvh lg:shrink-0">
         <Sidebar
           links={links}
+          areas={areas}
           wide={wide}
           footer={sidebarFooter?.()}
           confirmNavigation={confirmNavigation}
@@ -126,6 +131,7 @@ export function WorkspaceShell({
         <Dialog drawer label="Workspace navigation" onClose={close}>
           <Sidebar
             links={links}
+            areas={areas}
             close={close}
             footer={sidebarFooter?.(close)}
             confirmNavigation={confirmNavigation}

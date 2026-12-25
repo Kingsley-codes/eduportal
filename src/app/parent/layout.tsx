@@ -1,8 +1,8 @@
 "use client";
 
-import { LayoutGrid, MessageSquare, Receipt, UserRound, Users } from "lucide-react";
+import { LayoutGrid, MessageSquare, Receipt, UserRound, Users, WalletCards } from "lucide-react";
 import Workspace from "@/components/workspace";
-import type { SidebarLink } from "@/components/sidebar";
+import type { SidebarArea, SidebarLink } from "@/components/sidebar";
 
 const links: SidebarLink[] = [
   { href: "/parent/dashboard", label: "Overview", icon: LayoutGrid },
@@ -12,13 +12,20 @@ const links: SidebarLink[] = [
   { href: "/parent/profile", label: "My profile", icon: UserRound },
 ];
 
+const areas: SidebarArea[] = [
+  { href: "/parent/dashboard", label: "Home", icon: LayoutGrid, links: [links[0]] },
+  { href: "/parent/children", label: "Family", icon: Users, links: [links[1], links[2]] },
+  { href: "/parent/fees", label: "Fees", icon: WalletCards, links: [links[3]] },
+  { href: "/parent/profile", label: "Account", icon: UserRound, links: [links[4]] },
+];
+
 export default function ParentLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <Workspace category="parent" links={links} mobileNavigation>
+    <Workspace category="parent" links={links} areas={areas} mobileNavigation wide>
       {children}
     </Workspace>
   );

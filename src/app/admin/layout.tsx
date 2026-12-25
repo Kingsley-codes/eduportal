@@ -12,10 +12,12 @@ import {
   UserRound,
   Users,
   KeyRound,
+  BriefcaseBusiness,
+  FolderKanban,
 } from "lucide-react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import Workspace from "@/components/workspace";
-import type { SidebarLink } from "@/components/sidebar";
+import type { SidebarArea, SidebarLink } from "@/components/sidebar";
 import {
   RecoverySkeleton,
   StaffDirectorySkeleton,
@@ -81,6 +83,23 @@ const links: SidebarLink[] = [
   { href: "/admin/profile", label: "My profile", icon: UserRound },
 ];
 
+const areas: SidebarArea[] = [
+  { href: "/admin/dashboard", label: "Home", icon: LayoutGrid, links: [links[0]] },
+  { href: "/admin/staff", label: "People", icon: Users, links: links.slice(1, 4) },
+  {
+    href: "/admin/academics",
+    label: "Operations",
+    icon: BriefcaseBusiness,
+    links: links.slice(4, 10),
+  },
+  {
+    href: "/admin/recovery",
+    label: "Account",
+    icon: FolderKanban,
+    links: links.slice(10),
+  },
+];
+
 export default function AdminLayout({
   children,
 }: {
@@ -94,7 +113,7 @@ export default function AdminLayout({
     pageLoading = <StaffDirectorySkeleton />;
 
   return (
-    <Workspace category="admin" links={links} pageLoading={pageLoading} wide>
+    <Workspace category="admin" links={links} areas={areas} pageLoading={pageLoading} wide>
       {children}
     </Workspace>
   );

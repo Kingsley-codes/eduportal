@@ -3,8 +3,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  LayoutGrid,
-  Users,
   LogOut,
   ArrowUpRight,
   PanelLeftClose,
@@ -23,14 +21,23 @@ export type SidebarLink = {
   requiredRoles?: readonly string[];
 };
 
+export type SidebarArea = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  links: SidebarLink[];
+};
+
 export default function Sidebar({
   links,
+  areas,
   wide,
   close,
   footer,
   confirmNavigation,
 }: {
   links: SidebarLink[];
+  areas?: SidebarArea[];
   wide?: boolean;
   close?: () => void;
   footer?: ReactNode;
@@ -45,6 +52,15 @@ export default function Sidebar({
       (!requiredRole || requiredRole === account.role) &&
       (!requiredRoles || requiredRoles.includes(account.role ?? "")),
   );
+  const activeArea = areas?.find((area) =>
+    area.links.some(({ href }) =>
+      visibleLinks.some((link) => link.href === href) &&
+      (pathname === href || pathname.startsWith(`${href}/`)),
+    ),
+  );
+  const areaLinks = activeArea
+    ? visibleLinks.filter(({ href }) => activeArea.links.some((item) => item.href === href))
+    : visibleLinks;
 
   async function signOut() {
     if (confirmNavigation?.(`/${category}/login`) === false) return;
@@ -60,14 +76,39 @@ export default function Sidebar({
 
   return (
     <div className="flex h-full">
-      {wide && (
+      {wide && areas && (
         <div className="hidden w-16 flex-col items-center gap-6 bg-[#2C101D] py-6 text-[#FCF9F5] xl:flex">
-          <span className="flex size-9 items-center justify-center rounded-lg border border-white/25 text-sm font-bold">
+          <Link
+            href={areas[0]?.href ?? `/${category}/dashboard`}
+            aria-label={`${school?.name ?? "School"} home`}
+            onNavigate={(event) => {
+              const href = areas[0]?.href ?? `/${category}/dashboard`;
+              if (confirmNavigation?.(href) === false) event.preventDefault();
+              else close?.();
+            }}
+            className="flex size-9 items-center justify-center rounded-lg border border-white/25 text-sm font-bold"
+          >
             {school?.name.slice(0, 1) ?? "E"}
-          </span>
-          <LayoutGrid size={20} />
-          <span className="h-px w-6 bg-white/20" />
-          <Users size={20} />
+          </Link>
+          {areas.map(({ href, label, icon: Icon }) => {
+            const active = activeArea?.href === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-label={label}
+                aria-current={active ? "page" : undefined}
+                title={label}
+                onNavigate={(event) => {
+                  if (confirmNavigation?.(href) === false) event.preventDefault();
+                  else close?.();
+                }}
+                className={`flex size-10 items-center justify-center rounded-lg transition-colors ${active ? "bg-white/20 text-white" : "text-white/65 hover:bg-white/10 hover:text-white"}`}
+              >
+                <Icon size={19} />
+              </Link>
+            );
+          })}
         </div>
       )}
       <div className="flex w-60 flex-col overflow-y-auto border-r border-border bg-surface">
@@ -94,10 +135,29 @@ export default function Sidebar({
           )}
         </div>
         <p className="px-6 pb-3 pt-7 text-[10px] font-semibold uppercase tracking-[.18em] text-muted">
-          Workspace
+          {activeArea?.label ?? "Workspace"}
         </p>
+        {wide && areas && (
+          <nav aria-label="Workspace areas" className="mb-3 flex gap-1 overflow-x-auto px-3 xl:hidden">
+            {areas.map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={activeArea?.href === href ? "page" : undefined}
+                onNavigate={(event) => {
+                  if (confirmNavigation?.(href) === false) event.preventDefault();
+                  else close?.();
+                }}
+                className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-medium ${activeArea?.href === href ? "bg-tint text-primary" : "text-muted hover:bg-background"}`}
+              >
+                <Icon size={16} />
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
         <nav aria-label="Workspace navigation" className="space-y-1 px-3">
-          {visibleLinks.map(({ href, label, icon: Icon }) => {
+          {areaLinks.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(href + "/");
             return (
               <Link

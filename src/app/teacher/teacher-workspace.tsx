@@ -11,10 +11,11 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, LayoutGrid, UserRound } from "lucide-react";
+import { ArrowLeftRight, BriefcaseBusiness, LayoutGrid, UserRound } from "lucide-react";
 import Workspace, { WorkspaceShell } from "@/components/workspace";
 import { Feedback, useResource } from "@/components/operations/shared";
 import { secondaryClass } from "@/lib/api";
+import type { SidebarArea } from "@/components/sidebar";
 import {
   activities,
   activityLabel,
@@ -149,6 +150,14 @@ function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
         { ...profileLink, href: teachingHref(role, "profile") },
       ]
     : [overview, profileLink];
+  const teachingLinks = role ? links.slice(1, -1) : [];
+  const areas: SidebarArea[] = [
+    { href: overview.href, label: "Home", icon: LayoutGrid, links: [overview] },
+    ...(teachingLinks.length
+      ? [{ href: teachingLinks[0].href, label: "Teaching", icon: BriefcaseBusiness, links: teachingLinks }]
+      : []),
+    { href: links[links.length - 1].href, label: "Account", icon: UserRound, links: [links[links.length - 1]] },
+  ];
 
   return (
     <TeacherContext.Provider value={{
@@ -165,6 +174,7 @@ function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
       <WorkspaceShell
         {...props}
         links={links}
+        areas={areas}
         confirmNavigation={confirmNavigation}
         sidebarFooter={otherRole ? (close) => <RoleSwitch close={close} /> : undefined}
       />
