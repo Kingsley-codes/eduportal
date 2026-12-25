@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ClipboardList, LayoutGrid, Receipt, UserRound, WalletCards } from "lucide-react";
+import { BookOpen, ClipboardList, LayoutGrid, Receipt, UserRound, WalletCards, ChartNoAxesColumn } from "lucide-react";
 import Workspace from "@/components/workspace";
 import type { SidebarArea, SidebarLink } from "@/components/sidebar";
 
@@ -9,14 +9,15 @@ const links: SidebarLink[] = [
   { href: "/student/fees", label: "Term fees", icon: Receipt },
   { href: "/student/subjects", label: "Subjects", icon: BookOpen },
   { href: "/student/coursework", label: "Coursework", icon: ClipboardList },
+  { href: "/student/records", label: "Attendance and results", icon: ChartNoAxesColumn },
   { href: "/student/profile", label: "My profile", icon: UserRound },
 ];
 
 const areas: SidebarArea[] = [
   { href: "/student/dashboard", label: "Home", icon: LayoutGrid, links: [links[0]] },
-  { href: "/student/subjects", label: "Learning", icon: BookOpen, links: links.slice(2, 4) },
+  { href: "/student/subjects", label: "Learning", icon: BookOpen, links: links.slice(2, 5) },
   { href: "/student/fees", label: "Fees", icon: WalletCards, links: [links[1]] },
-  { href: "/student/profile", label: "Account", icon: UserRound, links: [links[4]] },
+  { href: "/student/profile", label: "Account", icon: UserRound, links: [links[5]] },
 ];
 
 export default function StudentLayout({

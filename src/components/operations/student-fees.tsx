@@ -4,8 +4,8 @@ import { ResponsiveTable, TableCell } from "./responsive-table";
 import { useState } from "react";
 import Dialog from "@/components/dialog";
 import { PersonName, RecordRow } from "./record-table";
-import { secondaryClass } from "@/lib/api";
-import { naira } from "@/lib/money";
+import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
+import { naira, parseKobo } from "@/lib/money";
 import { Feedback, Heading, Select, useResource } from "./shared";
 
 export type FeeStudent = {
@@ -24,6 +24,10 @@ export type Assessment = {
   className: string;
   items: { name: string; description?: string; amountKobo: number }[];
   totalKobo?: number;
+  paidKobo?: number;
+  balanceKobo?: number;
+  paymentStatus?: string;
+  payments?: { _id: string; kind: string; status: string; provider: string; amountKobo: number; createdAt: string; providerReference?: string; reason?: string }[];
   status: "configured" | "not_configured";
   student?: FeeStudent;
 };
@@ -31,9 +35,11 @@ export type Assessment = {
 export function AssessmentTable({
   items,
   showStudent = false,
+  allowPayment = false,
 }: {
   items: Assessment[];
   showStudent?: boolean;
+  allowPayment?: boolean;
 }) {
   const [detail, setDetail] = useState<Assessment>();
   if (!items.length)
@@ -146,6 +152,10 @@ export function AssessmentTable({
                 <p className="font-semibold">
                   Assessed total · {naira(detail.totalKobo)}
                 </p>
+                <p className="text-sm text-muted">Paid · {naira(detail.paidKobo ?? 0)} · Balance · {naira(detail.balanceKobo ?? detail.totalKobo)}</p>
+                {detail.payments?.length ? <div><h3 className="text-sm font-semibold">Payment history</h3><ul className="mt-1 divide-y divide-border">{detail.payments.map((entry) => <li key={entry._id} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{entry.kind} · {entry.status} · {new Date(entry.createdAt).toLocaleDateString()}</span><span>{naira(entry.amountKobo)} {entry.providerReference ? `· ${entry.providerReference}` : ""}</span></li>)}</ul></div> : null}
+                {showStudent && detail.payments?.some((entry) => entry.status === "successful" && ["online", "cash", "transfer"].includes(entry.kind)) && <FinanceAdjustment payments={detail.payments.filter((entry) => entry.status === "successful" && ["online", "cash", "transfer"].includes(entry.kind))} />}
+                {allowPayment && (detail.balanceKobo ?? detail.totalKobo) > 0 && <PayFee assessment={detail} />}
               </>
             )}
             <button
@@ -161,6 +171,58 @@ export function AssessmentTable({
   );
 }
 
+function FinanceAdjustment({ payments }: { payments: NonNullable<Assessment["payments"]> }) {
+  const [entryId, setEntryId] = useState(payments[0]?._id ?? "");
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function refund() {
+    const selected = payments.find((item) => item._id === entryId);
+    let amountKobo: number;
+    try { amountKobo = parseKobo(amount); } catch (issue) { setError((issue as Error).message); return; }
+    if (!selected || amountKobo <= 0 || !reason.trim()) { setError("Choose a payment, amount and reason."); return; }
+    setBusy(true); setError("");
+    try {
+      await api(`/api/admin/fees/refunds/${selected.provider === "flutterwave" ? "online" : "manual"}`, { method: "POST", body: JSON.stringify({ entryId, amountKobo, reason }) });
+      setAmount("");
+    } catch (issue) { setError((issue as Error).message); }
+    finally { setBusy(false); }
+  }
+  return <div className="grid gap-2 border-t border-border pt-3 sm:grid-cols-2">
+    <h3 className="font-semibold sm:col-span-2">Record a refund</h3>
+    <label className="grid gap-1 text-sm">Original payment<select className={inputClass} value={entryId} onChange={(event) => setEntryId(event.target.value)}>{payments.map((item) => <option key={item._id} value={item._id}>{item.kind} · {naira(item.amountKobo)} · {new Date(item.createdAt).toLocaleDateString()}</option>)}</select></label>
+    <label className="grid gap-1 text-sm">Amount (₦)<input className={inputClass} inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
+    <label className="grid gap-1 text-sm sm:col-span-2">Reason<input className={inputClass} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+    {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300 sm:col-span-2">{error}</p>}
+    <button className={secondaryClass} onClick={refund} disabled={busy}>{busy ? "Saving…" : "Initiate refund"}</button>
+  </div>;
+}
+
+function PayFee({ assessment }: { assessment: Assessment }) {
+  const balance = assessment.balanceKobo ?? assessment.totalKobo ?? 0;
+  const [amount, setAmount] = useState((balance / 100).toFixed(2));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function pay() {
+    const amountKobo = Math.round(Number(amount) * 100);
+    if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0 || amountKobo > balance) {
+      setError("Enter a valid amount within the outstanding balance.");
+      return;
+    }
+    setBusy(true); setError("");
+    try {
+      const result = await api<{ paymentUrl: string }>("/api/parent/fees/payments", { method: "POST", body: JSON.stringify({ assessmentId: assessment._id, amountKobo }) });
+      window.location.assign(result.paymentUrl);
+    } catch (issue) { setError((issue as Error).message); setBusy(false); }
+  }
+  return <div className="grid gap-2 sm:max-w-sm">
+    <label className="grid gap-1 text-sm font-medium">Amount to pay (₦)<input className="min-h-11 rounded-lg border border-border bg-surface px-3" type="number" min="1" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
+    {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+    <button className={buttonClass} disabled={busy} onClick={pay}>{busy ? "Opening Flutterwave…" : "Pay with Flutterwave"}</button>
+  </div>;
+}
+
 export function StudentFees({ category }: { category: "student" | "parent" }) {
   const resource = useResource<{ items: Assessment[]; students: FeeStudent[] }>(
     `/api/${category}/fees`,
@@ -170,7 +232,7 @@ export function StudentFees({ category }: { category: "student" | "parent" }) {
   return (
     <div className="space-y-5">
       <Heading title="Term fees">
-        Review the itemized fees assessed for each term.
+        Review itemized term fees, payment history, and outstanding balances.
       </Heading>
       <Feedback
         error={resource.error}
@@ -198,6 +260,7 @@ export function StudentFees({ category }: { category: "student" | "parent" }) {
             items={resource.data.items.filter(
               (item) => item.studentId === studentId,
             )}
+            allowPayment={category === "parent"}
           />
         </section>
       )}

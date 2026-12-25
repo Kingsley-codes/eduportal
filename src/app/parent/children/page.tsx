@@ -13,7 +13,7 @@ type Child = {
   status?: string;
 };
 type Search = { name: string; admissionNumber: string };
-type Family = { children: Child[]; pendingCount: number };
+type Family = { children: Child[]; pendingCount: number; requests?: { status: "pending" | "approved" | "rejected"; child?: Child | null }[] };
 
 export default function ChildrenPage() {
   const [family, setFamily] = useState<Family>();
@@ -133,6 +133,7 @@ export default function ChildrenPage() {
                       {child.class}
                       {child.StudentID && ` · ${child.StudentID}`}
                     </p>
+                    <Link className="mt-3 inline-flex text-sm font-semibold text-primary underline" href={`/parent/children/${child._id}`}>View academics, attendance and reports</Link>
                     {child.status === "pending" && (
                       <p className="mt-1 text-xs text-muted">Student invitation pending</p>
                     )}
@@ -147,6 +148,7 @@ export default function ChildrenPage() {
                 school review
               </p>
             )}
+            {family.requests?.some((request) => request.status === "rejected") && <div className="mt-3 space-y-1 text-sm">{family.requests.filter((request) => request.status === "rejected").map((request, index) => <p key={`${request.child?._id ?? index}/${index}`} className="text-red-700 dark:text-red-300">Link request for {request.child ? `${request.child.firstName} ${request.child.lastName}` : "a student"} was declined. Contact the school if you believe this was a mistake.</p>)}</div>}
           </>
         )}
       </section>
