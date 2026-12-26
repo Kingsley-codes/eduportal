@@ -1,6 +1,8 @@
 "use client";
 
 import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
+import { RecordRow } from "@/components/operations/record-table";
+import { Conversation } from "@/components/operations/class-inbox";
 import { useEffect, useId, useState } from "react";
 import { Users } from "lucide-react";
 import Dialog from "@/components/dialog";
@@ -48,7 +50,8 @@ function TeachingWorkspace({
   const context = useResource<Context>(base, true);
   const { setDirtyForm } = useTeaching();
   const formId = useId();
-  const [studentDetail, setStudentDetail] = useState<{ name: string; email?: string; admissionNumber: string; className?: string; department?: string }>();
+  const [studentDetail, setStudentDetail] = useState<{ studentId?: string; name: string; email?: string; admissionNumber: string; className?: string; department?: string; photoUrl?: string; attendance?: { present: number; total: number }; fee?: { paidKobo: number; totalKobo: number; status?: string } | null; family?: Array<{ name: string; email?: string; phone?: string; parentId: string }>; work?: { submitted: number; scored: number }; classTeacher?: { name: string; email?: string; id: string }>();
+  const [familyConversation, setFamilyConversation] = useState<{ parentId: string; name: string }>();
   const [rosterPage, setRosterPage] = useState(1);
   const [rosterPageSize, setRosterPageSize] = useState(20);
 
@@ -112,19 +115,15 @@ function TeachingWorkspace({
                   <th role="columnheader" scope="col">Student ID</th>
                   <th role="columnheader" scope="col">Student</th>
                   <th role="columnheader" scope="col">Email</th>
+                  <th role="columnheader" scope="col" className="text-right">Actions</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
                 {rosterPageData.items.map((student) => (
-                  <tr role="row" key={student.enrollmentId}>
-                    <TableCell label="Student ID" className="text-muted">
-                      {student.admissionNumber || "—"}
-                    </TableCell>
-                    <th role="rowheader" scope="row" className="font-medium">
-                      <button type="button" className="text-left text-primary underline" onClick={() => { void api<{ name: string; email?: string; admissionNumber: string; className?: string; department?: string }>(`${base}/students/${student.studentId}`).then(setStudentDetail).catch(() => setStudentDetail({ name: student.name, email: student.email, admissionNumber: student.admissionNumber })); }}>{student.name}</button>
-                    </th>
+                  <RecordRow key={student.enrollmentId} id={student.admissionNumber || "—"} label={student.name} onView={() => { void api<NonNullable<typeof studentDetail>>(`${base}/students/${student.studentId}`).then(setStudentDetail).catch(() => setStudentDetail({ name: student.name, email: student.email, admissionNumber: student.admissionNumber })); }}>
+                    <TableCell label="Student" className="font-medium">{student.name}</TableCell>
                     <TableCell label="Email">{student.email || "—"}</TableCell>
-                  </tr>
+                  </RecordRow>
                 ))}
               </tbody>
             </ResponsiveTable>
@@ -175,14 +174,23 @@ function TeachingWorkspace({
       {context.data && activity === "notes" && <TeacherNotes base={base} roster={context.data.roster} subject={subject} />}
       {studentDetail && (
         <Dialog label="Student details" onClose={() => setStudentDetail(undefined)}>
-          <div className="space-y-3 p-5">
-            <h2 className="text-lg font-semibold">{studentDetail.name}</h2>
+          <div className="space-y-5 p-5">
+            <div className="flex items-center gap-4">
+              {studentDetail.photoUrl ? <img src={studentDetail.photoUrl} alt="" className="h-16 w-16 rounded-full object-cover" /> : <div aria-hidden="true" className="grid h-16 w-16 place-items-center rounded-full bg-tint text-xl font-semibold">{studentDetail.name.slice(0, 1)}</div>}
+              <div><h2 className="text-lg font-semibold">{studentDetail.name}</h2><p className="text-sm text-muted">{studentDetail.className ?? assignment.className}{studentDetail.department ? ` · ${studentDetail.department}` : ""}</p></div>
+            </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div><dt className="text-muted">Student ID</dt><dd>{studentDetail.admissionNumber || "—"}</dd></div>
               <div><dt className="text-muted">Email</dt><dd>{studentDetail.email || "—"}</dd></div>
               <div><dt className="text-muted">Class</dt><dd>{studentDetail.className ?? assignment.className}</dd></div>
               {studentDetail.department && <div><dt className="text-muted">Department / arm</dt><dd>{studentDetail.department}</dd></div>}
+              <div><dt className="text-muted">Attendance</dt><dd>{studentDetail.attendance ? `${studentDetail.attendance.present} of ${studentDetail.attendance.total} sessions` : "—"}</dd></div>
+              <div><dt className="text-muted">Fees paid</dt><dd>{studentDetail.fee ? `₦${(studentDetail.fee.paidKobo / 100).toLocaleString()} paid` : "—"}</dd></div>
+              {subject && <div><dt className="text-muted">Subject work</dt><dd>{studentDetail.work ? `${studentDetail.work.submitted} submissions · ${studentDetail.work.scored} scored` : "—"}</dd></div>}
             </dl>
+            {studentDetail.family?.length ? <section><h3 className="mb-2 text-sm font-semibold">Linked family</h3><ul className="space-y-2">{studentDetail.family.map((parent) => <li key={parent.parentId} className="rounded-lg border border-border p-3 text-sm"><p className="font-medium">{parent.name}</p><p className="text-muted">{parent.email} {parent.phone && `· ${parent.phone}`}</p>{!subject && <button type="button" className="mt-2 inline-flex text-primary hover:underline" onClick={() => setFamilyConversation(parent)}>Message family</button>}</li>)}</ul></section> : <p className="text-sm text-muted">No linked family contacts.</p>}
+            {!subject && familyConversation && studentDetail.studentId && <Conversation key={`${studentDetail.studentId}/${familyConversation.parentId}`} path={`${base}/messages/${studentDetail.studentId}/${familyConversation.parentId}`} side="teacher" name={familyConversation.name} />}
+            {subject && studentDetail.classTeacher && <a className="inline-flex rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-tint" href={studentDetail.classTeacher.email ? `mailto:${studentDetail.classTeacher.email}?subject=${encodeURIComponent(`Student support: ${studentDetail.name}`)}` : `mailto:?subject=${encodeURIComponent(`Student support: ${studentDetail.name}`)}`}>Contact class teacher · {studentDetail.classTeacher.name}</a>}
           </div>
         </Dialog>
       )}

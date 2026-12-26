@@ -6,6 +6,7 @@ import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import {
   Feedback,
   Field,
+  Pagination,
   panel,
   send,
   useAction,
@@ -48,6 +49,8 @@ function Register({
       .map((item) => item.enrollmentId),
   );
   const [edit, setEdit] = useState(!data.version);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const canEdit = edit && data.eligible;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -114,6 +117,7 @@ function Register({
       )}
       {(data.eligible || data.version > 0) &&
         (data.entries.length ? (
+          <>
           <ResponsiveTable label="Attendance register" className="rounded-lg border border-border">
             <thead role="rowgroup" className="bg-tint">
               <tr role="row">
@@ -122,7 +126,7 @@ function Register({
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {data.entries.map((entry) => (
+              {data.entries.slice((page - 1) * pageSize, page * pageSize).map((entry) => (
                 <tr role="row" key={entry.enrollmentId}>
                   <th role="rowheader" scope="row" className="font-medium">
                     {entry.name}
@@ -161,6 +165,8 @@ function Register({
               ))}
             </tbody>
           </ResponsiveTable>
+          <Pagination data={{ items: data.entries, total: data.entries.length, page, pageSize }} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />
+          </>
         ) : (
           <p className="text-sm text-muted">
             No eligible students for this date.

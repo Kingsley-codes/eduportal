@@ -7,6 +7,7 @@ import { buttonClass, secondaryClass } from "@/lib/api";
 import {
   Feedback,
   Field,
+  Pagination,
   Select,
   panel,
   send,
@@ -35,6 +36,8 @@ export function TeacherRelationships({
   const [selected, setSelected] = useState<FamilyLink | "new">();
   const [student, setStudent] = useState("");
   const [notice, setNotice] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const name = (id: string) =>
     roster.find(({ studentId }) => studentId === id)?.name ?? "Student";
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -78,6 +81,7 @@ export function TeacherRelationships({
         notice={notice}
       />
       {resource.data?.length ? (
+        <>
         <ResponsiveTable label="Family links" className="rounded-lg border border-border">
           <thead role="rowgroup" className="bg-tint">
             <tr role="row">
@@ -88,7 +92,7 @@ export function TeacherRelationships({
             </tr>
           </thead>
           <tbody role="rowgroup">
-            {resource.data.map((item) => (
+            {resource.data.slice((page - 1) * pageSize, page * pageSize).map((item) => (
               <tr role="row" key={`${item.parentId}-${item.studentId}-${item.status}`}>
                 <th role="rowheader" scope="row" className="font-medium">
                   {name(item.studentId)}
@@ -121,6 +125,8 @@ export function TeacherRelationships({
             ))}
           </tbody>
         </ResponsiveTable>
+        <Pagination data={{ items: resource.data, total: resource.data.length, page, pageSize }} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />
+        </>
       ) : (
         resource.data && (
           <p className="text-sm text-muted">

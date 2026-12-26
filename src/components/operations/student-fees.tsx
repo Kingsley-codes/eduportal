@@ -62,7 +62,7 @@ export function AssessmentTable({
             <th role="columnheader" scope="col">Session and term</th>
             <th role="columnheader" scope="col">Class</th>
             <th role="columnheader" scope="col">Assessed fees</th>
-            {(showStudent || allowPayment) && <th role="columnheader" scope="col">Paid / total</th>}
+            {(showStudent || allowPayment) && <th role="columnheader" scope="col">Paid</th>}
             <th role="columnheader" scope="col">Actions</th>
           </tr>
         </thead>
@@ -121,8 +121,8 @@ export function AssessmentTable({
                   : naira(item.totalKobo)}
               </TableCell>
               {(showStudent || allowPayment) && (
-                <TableCell label="Paid / total">
-                  {item.totalKobo === undefined ? "—" : `${naira(item.paidKobo ?? 0)} / ${naira(item.totalKobo)}`}
+                <TableCell label="Paid">
+                  {item.totalKobo === undefined ? "—" : naira(item.paidKobo ?? 0)}
                 </TableCell>
               )}
             </RecordRow>

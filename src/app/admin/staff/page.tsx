@@ -29,6 +29,7 @@ import {
   type StaffStatusAction,
 } from "./staff-detail";
 import StaffStatus from "./staff-status";
+import { Pagination } from "@/components/operations/shared";
 
 type Directory = {
   items: Account[];
@@ -307,41 +308,7 @@ export default function Staff() {
           </div>
         )}
         {data ? (
-          <div className="flex items-center justify-between gap-3 border-t border-border p-5 text-xs text-muted">
-            <span>
-              {data.total} staff {data.total === 1 ? "member" : "members"}
-            </span>
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-2 text-sm">Rows
-                <select className={inputClass} value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); setData(null); }}>
-                  {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-                </select>
-              </label>
-              <button
-                disabled={page === 1}
-                className={secondaryClass}
-                onClick={() => {
-                  setData(null);
-                  setPage((p) => p - 1);
-                }}
-              >
-                Previous
-              </button>
-              <span>
-                {page} / {Math.max(1, Math.ceil(data.total / data.pageSize))}
-              </span>
-              <button
-                disabled={page * data.pageSize >= data.total}
-                className={secondaryClass}
-                onClick={() => {
-                  setData(null);
-                  setPage((p) => p + 1);
-                }}
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <Pagination data={data} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); setData(null); }} />
         ) : (
           !error && (
             <div

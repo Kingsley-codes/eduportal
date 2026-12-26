@@ -16,6 +16,7 @@ import {
   Field,
   formGrid,
   Heading,
+  Pagination,
   panel,
   Select,
   SessionFields,
@@ -315,6 +316,8 @@ function Assignments({ catalog }: { catalog: Catalog }) {
   const [teacherSearch, setTeacherSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [responsibilityFilter, setResponsibilityFilter] = useState("");
+  const [tablePage, setTablePage] = useState(1);
+  const [tablePageSize, setTablePageSize] = useState(20);
   const [confirm, setConfirm] = useState<Assignment>();
   const [selected, setSelected] = useState<Assignment>();
   const [notice, setNotice] = useState("");
@@ -346,6 +349,7 @@ function Assignments({ catalog }: { catalog: Catalog }) {
             responsibilityFilter === row.subjectId
           : responsibilityFilter === "class-teacher")),
   );
+  const pageRows = visibleRows?.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize);
   const levelNames = new Map(
     catalog.levels.map(({ _id, name }) => [_id, name]),
   );
@@ -516,7 +520,7 @@ function Assignments({ catalog }: { catalog: Catalog }) {
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {visibleRows.map((row) => (
+              {pageRows?.map((row) => (
                 <RecordRow
                   key={row._id}
                   id={row.teacherID}
@@ -546,6 +550,7 @@ function Assignments({ catalog }: { catalog: Catalog }) {
               ))}
             </tbody>
           </ResponsiveTable>
+          <Pagination data={{ items: pageRows ?? [], total: visibleRows?.length ?? 0, page: tablePage, pageSize: tablePageSize }} update={setTablePage} pageSize={tablePageSize} changePageSize={(value) => { setTablePageSize(value); setTablePage(1); }} />
         )}
       </section>
       {selected && (

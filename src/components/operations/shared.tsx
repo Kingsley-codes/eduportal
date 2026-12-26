@@ -367,41 +367,49 @@ export function Pagination({
   pageSize?: number;
   changePageSize?: (pageSize: number) => void;
 }) {
+  const pageCount = Math.max(1, Math.ceil(data.total / data.pageSize));
+  const first = data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
+  const last = Math.min(data.page * data.pageSize, data.total);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-muted">{data.total} records</p>
+    <div className="flex flex-col gap-3 border-t border-border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="tabular-nums text-muted">Showing {first}–{last} of {data.total}</p>
         {changePageSize && (
-          <Select
-            label="Rows per page"
-            value={String(pageSize ?? data.pageSize)}
-            onChange={(value) => changePageSize(Number(value))}
-          >
-            {[10, 20, 50, 100].map((size) => (
-              <option key={size} value={size}>{size} per page</option>
-            ))}
-          </Select>
+          <label className="flex items-center gap-2 text-xs font-medium text-muted">
+            Rows
+            <select
+              aria-label="Rows per page"
+              className="min-h-9 rounded-md border border-border bg-surface px-2 text-sm text-foreground outline-none focus:border-primary"
+              value={String(pageSize ?? data.pageSize)}
+              onChange={(event) => changePageSize(Number(event.target.value))}
+            >
+              {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+            per page
+          </label>
         )}
       </div>
-      {(data.page > 1 || data.total > data.pageSize) && (
-        <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2">
+        <span className="mr-1 text-xs tabular-nums text-muted">Page {data.page} of {pageCount}</span>
           <button
-            className={secondaryClass}
+            type="button"
+            aria-label="Previous page"
+            className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-tint disabled:cursor-not-allowed disabled:opacity-40"
             disabled={data.page <= 1}
             onClick={() => update(data.page - 1)}
           >
             Previous
           </button>
-          <span>Page {data.page}</span>
           <button
-            className={secondaryClass}
+            type="button"
+            aria-label="Next page"
+            className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-tint disabled:cursor-not-allowed disabled:opacity-40"
             disabled={data.page * data.pageSize >= data.total}
             onClick={() => update(data.page + 1)}
           >
             Next
           </button>
         </div>
-      )}
     </div>
   );
 }

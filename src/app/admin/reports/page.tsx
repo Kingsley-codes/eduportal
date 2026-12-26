@@ -212,8 +212,9 @@ export default function AdminReports() {
   const { account } = usePortal();
   const allowed = account.role === "superadmin" || account.role === "records";
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const reports = useResource<Page<Report>>(
-    allowed ? `/api/admin/reports?page=${page}` : null,
+    allowed ? `/api/admin/reports?page=${page}&pageSize=${pageSize}` : null,
     true,
   );
   const scale = useResource<GradingScale | null>(
@@ -257,7 +258,7 @@ export default function AdminReports() {
       {reports.data?.items.length === 0 && (
         <p className={panel}>No reports have been submitted.</p>
       )}
-      {reports.data && <Pagination data={reports.data} update={setPage} />}
+      {reports.data && <Pagination data={reports.data} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />}
     </div>
   );
 }

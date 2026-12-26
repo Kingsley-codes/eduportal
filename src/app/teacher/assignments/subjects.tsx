@@ -6,6 +6,7 @@ import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import {
   Feedback,
   Field,
+  Pagination,
   Select,
   panel,
   send,
@@ -149,6 +150,8 @@ function BulkSelections({
 }) {
   const action = useAction();
   const [students, setStudents] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [operation, setOperation] = useState("add");
   const optional = offerings.filter((item) => !item.compulsory);
@@ -192,6 +195,7 @@ function BulkSelections({
         </label>
       )}
       {roster.length ? (
+        <>
         <ResponsiveTable label="Student subject selections" className="rounded-lg border border-border">
           <thead role="rowgroup" className="bg-tint">
             <tr role="row">
@@ -203,7 +207,7 @@ function BulkSelections({
             </tr>
           </thead>
           <tbody role="rowgroup">
-            {roster.map((student) => (
+            {roster.slice((page - 1) * pageSize, page * pageSize).map((student) => (
               <tr role="row" key={student.enrollmentId}>
                 {optional.length > 0 && (
                   <TableCell label="Select student" className="table-selection">
@@ -242,6 +246,8 @@ function BulkSelections({
             ))}
           </tbody>
         </ResponsiveTable>
+        <Pagination data={{ items: roster, total: roster.length, page, pageSize }} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />
+        </>
       ) : (
         <p className="text-sm text-muted">
           No students are enrolled in this class.

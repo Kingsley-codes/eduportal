@@ -14,6 +14,7 @@ import {
 } from "@/components/operations/record-table";
 import {
   Feedback,
+  Pagination,
   useResource,
   type Catalog,
 } from "@/components/operations/shared";
@@ -418,41 +419,7 @@ export default function FamilyDirectory({
                   : `No ${title.toLowerCase()} found.`}
               </p>
             )}
-            <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-4">
-              <p className="text-sm text-muted">
-                {data.total} {data.total === 1 ? category : title.toLowerCase()}
-              </p>
-              <label className="flex items-center gap-2 text-sm">Rows per page
-                <select className={inputClass} value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); reload(); }}>
-                  {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-                </select>
-              </label>
-              {(page > 1 || data.total > data.pageSize) && (
-                <div className="flex items-center gap-2">
-                  <button
-                    disabled={page <= 1}
-                    className={secondaryClass}
-                    onClick={() => {
-                      setPage(page - 1);
-                      reload();
-                    }}
-                  >
-                    Previous
-                  </button>
-                  <span className="px-1 text-sm text-muted">Page {page}</span>
-                  <button
-                    disabled={page * data.pageSize >= data.total}
-                    className={secondaryClass}
-                    onClick={() => {
-                      setPage(page + 1);
-                      reload();
-                    }}
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-            </footer>
+            <Pagination data={data} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />
           </>
         )}
       </section>
