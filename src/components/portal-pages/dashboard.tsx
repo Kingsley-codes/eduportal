@@ -10,6 +10,7 @@ import {
 import { usePortal } from "@/components/portal-context";
 import StudentScores from "@/components/operations/student-scores";
 import { roleLabel } from "@/lib/api";
+import ParentLinkStatus from "@/components/operations/parent-link-status";
 export default function Dashboard() {
   const { account, category, school } = usePortal();
   const links = [
@@ -80,6 +81,7 @@ export default function Dashboard() {
         </span>
       </section>
       {category === "student" && <StudentScores />}
+      {category === "parent" && <ParentLinkStatus />}
       <h2 className="mb-5 text-lg font-semibold">Your workspace</h2>
       <div className="grid gap-5 md:grid-cols-2">
         {links.map(({ href, title, description, icon: Icon }) => (

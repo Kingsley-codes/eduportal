@@ -1,4 +1,5 @@
 import {
+  Bell,
   BookOpen,
   CalendarCheck,
   ClipboardList,
@@ -46,7 +47,8 @@ export const activities = {
   coursework: { label: "Coursework and scores", icon: ClipboardList },
   reports: { label: "Report cards", icon: FileText },
   promotions: { label: "Promotion", icon: GraduationCap },
-  communication: { label: "Communication", icon: MessageSquare },
+  communication: { label: "Parent chat", icon: MessageSquare },
+  notifications: { label: "Notifications", icon: Bell },
   notes: { label: "Student notes", icon: NotebookPen },
 };
 
@@ -68,9 +70,10 @@ export const roleActivities: Record<TeachingRole, readonly Activity[]> = {
     "reports",
     "promotions",
     "communication",
+    "notifications",
     "notes",
   ],
-  subject: ["assignments", "coursework", "roster", "attendance", "notes"],
+  subject: ["assignments", "coursework", "roster", "attendance", "notes", "notifications"],
 };
 
 export function isTeachingRole(value: string): value is TeachingRole {

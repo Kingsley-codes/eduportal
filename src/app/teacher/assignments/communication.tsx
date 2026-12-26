@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Dialog from "@/components/dialog";
-import { Conversation, Notices } from "@/components/operations/class-inbox";
+import { ConversationInbox, Notices } from "@/components/operations/class-inbox";
 import {
   Feedback,
   Field,
@@ -17,106 +17,49 @@ import { usePortal } from "@/components/portal-context";
 import { ChatMessage, ImagePicker } from "@/components/operations/chat-ui";
 import type { RosterStudent } from "../teaching";
 
-type Contact = {
-  studentId: string;
-  parentId: string;
-  student: string;
-  name: string;
-};
-
 export function TeacherCommunication({ base }: { base: string }) {
-  const contacts = useResource<Contact[]>(`${base}/contacts`);
-  const action = useAction();
-  const [contact, setContact] = useState("");
-  const [audience, setAudience] = useState("both");
-  const [refresh, setRefresh] = useState(0);
-  const active = contacts.data?.find(
-    (item) => `${item.studentId}/${item.parentId}` === contact,
-  );
-  return (
-    <div className="space-y-4">
-      <Feedback
-        error={contacts.error}
-        loading={contacts.loading}
-        retry={contacts.reload}
-      />
-      <div className="max-w-lg">
-        <Select
-          label="Parent conversation"
-          value={contact}
-          onChange={setContact}
-        >
-          <option value="">Choose a parent</option>
-          {contacts.data?.map((item) => (
-            <option
-              key={`${item.studentId}/${item.parentId}`}
-              value={`${item.studentId}/${item.parentId}`}
-            >
-              {item.student} · {item.name}
-            </option>
-          ))}
-        </Select>
-      </div>
-      {active && (
-        <Conversation
-          key={contact}
-          path={`${base}/messages/${contact}`}
-          side="teacher"
-          name={active.name}
-        />
-      )}
-      <form
-        className={`${panel} space-y-3`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (
-            !window.confirm(
-              "Send this notification to the selected class audience?",
-            )
-          )
-            return;
-          const form = event.currentTarget;
-          const data = new FormData(form);
-          void action.run(async () => {
-            await send(`${base}/notices`, "POST", {
-              title: data.get("title"),
-              body: data.get("body"),
-              audience,
-            });
-            form.reset();
-            setRefresh((value) => value + 1);
-          });
-        }}
-      >
-        <h2 className="font-semibold">Send a class notification</h2>
-        <Select label="Send to" value={audience} onChange={setAudience}>
-          <option value="both">Students and linked parents</option>
-          <option value="students">Students</option>
-          <option value="parents">Linked parents</option>
-        </Select>
-        <Field label="Title" name="title" required maxLength={100} />
-        <label className="grid gap-2 text-sm font-medium">
-          Notification
-          <textarea
-            className={inputClass}
-            name="body"
-            rows={3}
-            required
-            maxLength={2000}
-          />
-        </label>
-        <Feedback error={action.error} />
-        <button className={buttonClass} disabled={action.busy}>
-          Send notification
-        </button>
-      </form>
-      <Notices path={`${base}/notices`} refresh={refresh} />
-    </div>
-  );
+  return <ConversationInbox side="teacher" contactsPath={`${base}/contacts`} basePath={`${base}/messages`} />;
 }
 
+export function TeacherNotifications({ base }: { base: string }) {
+  const action = useAction();
+  const [audience, setAudience] = useState("both");
+  const [refresh, setRefresh] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  return <div className="space-y-4">
+    <section className={`${panel} flex flex-wrap items-center justify-between gap-3`}>
+      <div><h2 className="font-semibold">Class notifications</h2><p className="mt-1 text-sm text-muted">Send a notice to students, linked parents, or both.</p></div>
+      <button type="button" className={buttonClass} onClick={() => setOpen(true)}>New notification</button>
+    </section>
+    <Notices path={`${base}/notices`} refresh={refresh} />
+    {open && <Dialog label="Send class notification" onClose={() => setOpen(false)}><form key={formKey} className="space-y-3 p-5" onSubmit={(event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const data = new FormData(form);
+      void action.run(async () => {
+        await send(`${base}/notices`, "POST", { title: data.get("title"), body: data.get("body"), audience });
+        setRefresh((value) => value + 1);
+        setOpen(false);
+        setFormKey((value) => value + 1);
+      });
+    }}>
+      <h2 className="font-semibold">Compose class notification</h2>
+      <Select label="Send to" value={audience} onChange={setAudience}>
+        <option value="both">Students and linked parents</option>
+        <option value="students">Students</option>
+        <option value="parents">Linked parents</option>
+      </Select>
+      <Field label="Title" name="title" required maxLength={100} />
+      <label className="grid gap-2 text-sm font-medium">Notification<textarea className={inputClass} name="body" rows={4} required maxLength={2000} /></label>
+      <Feedback error={action.error} />
+      <button className={buttonClass} disabled={action.busy}>Send notification</button>
+    </form></Dialog>}
+  </div>;
+}
 type Note = {
   _id: string;
+  teacherId: string;
   studentId: string;
   subjectName: string;
   teacherName: string;
@@ -181,23 +124,18 @@ function StudentProfile({
   );
 }
 
-export function TeacherNotes({
-  base,
-  roster,
-  subject,
-}: {
-  base: string;
-  roster: RosterStudent[];
-  subject: boolean;
-}) {
+export function TeacherNotes({ base, roster, subject }: { base: string; roster: RosterStudent[]; subject: boolean }) {
   const { category } = usePortal();
   const resource = useResource<Note[]>(`${base}/notes`, true);
+  const contacts = useResource<{ teacherId: string; name: string; role: string; subjects?: string[] }[]>(`${base}/notes/contacts`, true);
   const reload = resource.reload;
   const action = useAction();
-  const [student, setStudent] = useState("");
+  const [selectedTeacher, setSelectedTeacher] = useState("");
   const [profile, setProfile] = useState("");
-  const [imageData, setImageData] = useState<string>();
   const [replyImages, setReplyImages] = useState<Record<string, string>>({});
+  const [newNoteOpen, setNewNoteOpen] = useState(false);
+  const [student, setStudent] = useState("");
+  const [imageData, setImageData] = useState<string>();
   useEffect(() => {
     const origin = process.env.NEXT_PUBLIC_BACKEND_URL || (window.location.port === "3000" ? `${window.location.protocol}//${window.location.hostname}:4000` : window.location.origin);
     const url = new URL("/ws", origin); url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -205,103 +143,31 @@ export function TeacherNotes({
     socket.addEventListener("message", (event) => { try { if (JSON.parse(String(event.data)).type === "teacher-note") reload(); } catch { /* Ignore other socket events. */ } });
     return () => socket.close();
   }, [category, base, reload]);
-  return (
-    <div className="space-y-4">
-      {subject && (
-        <form
-          className={`${panel} space-y-3`}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = event.currentTarget;
-            const body = new FormData(form).get("body");
-            void action.run(async () => {
-              await send(`${base}/notes`, "POST", { studentId: student, body, ...(imageData ? { imageData } : {}) });
-              form.reset();
-              setStudent("");
-              setImageData(undefined);
-              resource.reload();
-            });
-          }}
-        >
-          <h2 className="font-semibold">Send a note to the class teacher</h2>
-          <Select
-            label="Student"
-            value={student}
-            onChange={setStudent}
-            required
-          >
-            <option value="">Select a student</option>
-            {roster.map((item) => (
-              <option key={item.studentId} value={item.studentId}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-          <label className="grid gap-2 text-sm font-medium">
-            Internal note
-            <textarea
-              className={inputClass}
-              name="body"
-              rows={3}
-              maxLength={2000}
-            />
-          </label>
-          <ImagePicker value={imageData} onChange={setImageData} />
-          <Feedback error={action.error} />
-          <button className={buttonClass} disabled={action.busy}>
-            Send note
-          </button>
-        </form>
-      )}
-      <section className={`${panel} space-y-3`}>
-        <h2 className="font-semibold">
-          {subject ? "Sent notes" : "Notes from subject teachers"}
-        </h2>
-        <Feedback
-          error={resource.error}
-          loading={resource.loading}
-          retry={resource.reload}
-        />
-        {resource.data?.map((item) => (
-          <div key={item._id} className="rounded-lg border border-border p-3">
-            <details open>
-              <summary className="cursor-pointer font-medium">
-                {roster.find(({ studentId }) => studentId === item.studentId)
-                  ?.name ?? "Student"}{" "}
-                · {item.subjectName}
-              </summary>
-              <div className="mt-2"><ChatMessage body={item.body} imageData={item.imageData} createdAt={item.createdAt} editedAt={item.editedAt} deletedAt={item.deletedAt} own={item.canEdit ?? false} canEdit={item.canEdit} onSave={async (content) => { await send(`${base}/notes/${item._id}`, "PATCH", content); reload(); }} onDelete={async () => { await send(`${base}/notes/${item._id}`, "DELETE", {}); reload(); }} /></div>
-              <ul className="mt-3 space-y-2 border-l-2 border-border pl-3">
-                {item.replies?.map((reply) => <li key={reply._id} className={`rounded-lg p-2 text-sm ${reply.teacherId === "__self__" ? "bg-tint" : ""}`}><p className="text-xs text-muted">{reply.teacherName}</p><ChatMessage body={reply.body} imageData={reply.imageData} createdAt={reply.createdAt} editedAt={reply.editedAt} deletedAt={reply.deletedAt} own={reply.canEdit ?? false} canEdit={reply.canEdit} onSave={async (content) => { await send(`${base}/notes/${item._id}/replies/${reply._id}`, "PATCH", content); reload(); }} onDelete={async () => { await send(`${base}/notes/${item._id}/replies/${reply._id}`, "DELETE", {}); reload(); }} /></li>)}
-              </ul>
-              <form className="mt-3 flex items-end gap-2" onSubmit={(event) => {
-                event.preventDefault(); const form = event.currentTarget; const body = new FormData(form).get("body");
-                const attachment = replyImages[item._id];
-                void action.run(async () => { await send(`${base}/notes/${item._id}/replies`, "POST", { body, ...(attachment ? { imageData: attachment } : {}) }); setReplyImages((current) => { const next = { ...current }; delete next[item._id]; return next; }); form.reset(); reload(); });
-              }}><label className="grid flex-1 gap-1 text-xs font-medium">Reply in teacher chat<textarea className={inputClass} name="body" rows={2} maxLength={2000} /></label><div className="flex flex-col gap-2"><ImagePicker value={replyImages[item._id]} onChange={(value) => setReplyImages((current) => { const next = { ...current }; if (value) next[item._id] = value; else delete next[item._id]; return next; })} /><button className={secondaryClass} disabled={action.busy}>Send</button></div></form>
-            </details>
-            <p className="my-2 text-xs text-muted">
-              {item.teacherName} ·{" "}
-              {new Date(item.createdAt).toLocaleDateString()}
-            </p>
-            {!subject && (
-              <button
-                type="button"
-                className={secondaryClass}
-                onClick={() => setProfile(item.studentId)}
-              >
-                Open student profile
-              </button>
-            )}
-          </div>
-        ))}
-        {resource.data?.length === 0 && (
-          <p className="text-sm text-muted">No student notes yet.</p>
-        )}
-      </section>
-      {profile && (
-        <StudentProfile base={base} id={profile} close={() => setProfile("")} />
-      )}
+  const teachers = contacts.data ?? [];
+  const activeTeacher = teachers.find(({ teacherId }) => teacherId === selectedTeacher) ?? teachers[0];
+  const notes = (resource.data ?? []).filter((item) => subject || !activeTeacher || item.teacherId === activeTeacher.teacherId);
+  return <section className="overflow-hidden rounded-xl border border-border bg-surface">
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4"><div><h1 className="text-xl font-semibold">Teacher notes</h1><p className="mt-1 text-sm text-muted">Private conversations between class and subject teachers.</p></div>{subject && <button type="button" className={buttonClass} onClick={() => setNewNoteOpen(true)}>New conversation</button>}</header>
+    <Feedback error={contacts.error || resource.error || action.error} loading={contacts.loading || resource.loading} retry={() => { contacts.reload(); resource.reload(); }} />
+    <div className="grid min-h-[34rem] md:grid-cols-[17rem_minmax(0,1fr)]">
+      <aside aria-label={subject ? "Class teachers" : "Subject teachers"} className="border-b border-border p-3 md:border-b-0 md:border-r">
+        <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-muted">{subject ? "Class teachers" : "Subject teachers"}</h2>
+        <ul className="space-y-1">{teachers.map((teacher) => <li key={teacher.teacherId}><button type="button" aria-current={(activeTeacher?.teacherId === teacher.teacherId) ? "page" : undefined} onClick={() => setSelectedTeacher(teacher.teacherId)} className={`min-h-14 w-full rounded-lg px-3 py-2 text-left ${(activeTeacher?.teacherId === teacher.teacherId) ? "bg-primary/10 text-primary" : "hover:bg-tint"}`}><span className="block text-sm font-semibold">{teacher.name}</span><span className="block text-xs text-muted">{teacher.subjects?.join(", ") || teacher.role}</span></button></li>)}</ul>
+        {!contacts.loading && !teachers.length && <p className="p-2 text-sm text-muted">No teacher conversations are available.</p>}
+      </aside>
+      <div className="min-w-0 space-y-3 p-3 sm:p-4">
+        <div className="rounded-lg border border-border px-3 py-2"><h2 className="font-semibold">{activeTeacher?.name ?? "Teacher conversation"}</h2><p className="text-xs text-muted">{activeTeacher?.role ?? "Select a teacher"}{activeTeacher?.subjects?.length ? ` · ${activeTeacher.subjects.join(", ")}` : ""}</p></div>
+        {notes.map((item) => <article key={item._id} className="space-y-2 rounded-xl border border-border p-3">
+          <p className="text-xs font-medium text-muted">{roster.find(({ studentId }) => studentId === item.studentId)?.name ?? "Student"} · {item.subjectName} · {item.teacherName}</p>
+          <div className={`max-w-[90%] rounded-2xl p-3 ${item.canEdit ? "ml-auto bg-primary text-background" : "bg-tint"}`}><ChatMessage body={item.body} imageData={item.imageData} createdAt={item.createdAt} editedAt={item.editedAt} deletedAt={item.deletedAt} own={item.canEdit ?? false} canEdit={item.canEdit} onSave={async (content) => { await send(`${base}/notes/${item._id}`, "PATCH", content); reload(); }} onDelete={async () => { await send(`${base}/notes/${item._id}`, "DELETE", {}); reload(); }} /></div>
+          {item.replies?.map((reply) => <div key={reply._id} className={`max-w-[90%] rounded-2xl p-3 ${reply.canEdit ? "ml-auto bg-primary text-background" : "bg-tint"}`}><p className="mb-1 text-xs opacity-70">{reply.teacherName}</p><ChatMessage body={reply.body} imageData={reply.imageData} createdAt={reply.createdAt} editedAt={reply.editedAt} deletedAt={reply.deletedAt} own={reply.canEdit ?? false} canEdit={reply.canEdit} onSave={async (content) => { await send(`${base}/notes/${item._id}/replies/${reply._id}`, "PATCH", content); reload(); }} onDelete={async () => { await send(`${base}/notes/${item._id}/replies/${reply._id}`, "DELETE", {}); reload(); }} /></div>)}
+          {!subject && <button type="button" className="text-xs font-medium text-primary underline" onClick={() => setProfile(item.studentId)}>Open student profile</button>}
+          <form className="flex items-end gap-2 border-t border-border pt-3" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const body = new FormData(form).get("body"); const attachment = replyImages[item._id]; void action.run(async () => { await send(`${base}/notes/${item._id}/replies`, "POST", { body, ...(attachment ? { imageData: attachment } : {}) }); setReplyImages((current) => { const next = { ...current }; delete next[item._id]; return next; }); form.reset(); reload(); }); }}><label className="grid min-w-0 flex-1 gap-1 text-sm font-medium">Reply<textarea className={inputClass} name="body" rows={2} maxLength={2000} /></label><div className="flex shrink-0 flex-col gap-2"><ImagePicker value={replyImages[item._id]} onChange={(value) => setReplyImages((current) => ({ ...current, [item._id]: value ?? "" }))} /><button className={secondaryClass} disabled={action.busy}>Send</button></div></form>
+        </article>)}
+        {!resource.loading && !notes.length && <p className="rounded-lg bg-tint/40 p-4 text-sm text-muted">No messages yet. {subject ? "Start a conversation with the class teacher." : "Subject teacher notes will appear here."}</p>}
+      </div>
     </div>
-  );
+    {newNoteOpen && <Dialog label="New teacher conversation" onClose={() => setNewNoteOpen(false)}><form className="space-y-3 p-5" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const body = new FormData(form).get("body"); void action.run(async () => { await send(`${base}/notes`, "POST", { studentId: student, body, ...(imageData ? { imageData } : {}) }); form.reset(); setStudent(""); setImageData(undefined); setNewNoteOpen(false); reload(); }); }}><h2 className="text-lg font-semibold">Message the class teacher</h2><Select label="Student" value={student} onChange={setStudent} required><option value="">Choose a student</option>{roster.map((item) => <option key={item.studentId} value={item.studentId}>{item.name}</option>)}</Select><label className="grid gap-2 text-sm font-medium">Message<textarea className={inputClass} name="body" rows={4} maxLength={2000} /></label><ImagePicker value={imageData} onChange={setImageData} /><Feedback error={action.error} /><button className={buttonClass} disabled={action.busy}>Send message</button></form></Dialog>}
+    {profile && <StudentProfile base={base} id={profile} close={() => setProfile("")} />}
+  </section>;
 }

@@ -9,7 +9,6 @@ import {
   useAction,
   useResource,
 } from "@/components/operations/shared";
-import { Notices } from "@/components/operations/class-inbox";
 
 type Assignment = {
   bookId: string;
@@ -22,6 +21,9 @@ type Assignment = {
   deadline: string;
   accepting: boolean;
   submittedAt: string | null;
+  overdue?: boolean;
+  graded?: boolean;
+  score?: { units: number; feedback?: string } | null;
 };
 
 function Work({ item, reload }: { item: Assignment; reload: () => void }) {
@@ -52,7 +54,7 @@ function Work({ item, reload }: { item: Assignment; reload: () => void }) {
         </div>
       )}
       {item.submittedAt ? (
-        <p className="text-sm font-medium text-primary">Submitted</p>
+        <div className="space-y-1 text-sm"><p className="font-medium text-primary">Submitted{item.graded ? " · Graded" : ""}</p>{item.graded && item.score && <p>Score: {item.score.units}{item.score.feedback ? ` · ${item.score.feedback}` : ""}</p>}</div>
       ) : item.accepting ? (
         <form
           className="space-y-3"
@@ -98,7 +100,7 @@ function Work({ item, reload }: { item: Assignment; reload: () => void }) {
           </button>
         </form>
       ) : (
-        <p className="text-sm text-muted">Submission closed.</p>
+        <p className="text-sm text-muted">{item.overdue ? "Past the due date; submission closed." : "Submission closed."}</p>
       )}
     </section>
   );
@@ -122,7 +124,6 @@ export default function StudentCoursework() {
           There are no published assignments for your subjects.
         </p>
       )}
-      <Notices path="/api/student/notices" />
     </div>
   );
 }

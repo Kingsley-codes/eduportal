@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
+import { ImagePlus } from "lucide-react";
 import { secondaryClass, inputClass } from "@/lib/api";
 
 export type ChatContent = { body: string; imageData?: string };
@@ -20,7 +21,7 @@ export function ImagePicker({ value, onChange }: { value?: string; onChange: (va
     event.target.value = "";
   }
   return <div className="flex flex-wrap items-center gap-2">
-    <label className={`${secondaryClass} min-h-9 cursor-pointer px-3 py-1 text-xs`}>Attach image<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} /></label>
+    <label className={`${secondaryClass} inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 px-3 py-1 text-xs`}><ImagePlus size={16} aria-hidden="true" />{value ? "Change image" : "Attach image"}<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} /></label>
     {value && <><span className="text-xs text-muted">Image attached</span><button type="button" className="text-xs underline" onClick={() => onChange(undefined)}>Remove image</button></>}
   </div>;
 }

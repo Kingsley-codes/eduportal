@@ -6,9 +6,11 @@ import { useEffect, useState } from "react";
 import { api, secondaryClass } from "@/lib/api";
 
 type Profile = { student: { firstName: string; lastName: string; StudentID?: string; class?: string; department?: string }; enrollments: { sessionId: string; className: string; departmentName?: string }[] };
-type Attendance = { sessionId: string; className: string; present: number; absent: number; eligibleDays: number; percentage: number | null }[];
+type Attendance = { sessionId: string; className: string; present: number; absent: number; eligibleDays: number; percentage: number | null; records: { subjectName: string; present: boolean }[] }[];
 type Assignment = { label: string; subject?: string; deadline: string; overdue: boolean; submittedAt?: string | null; score?: { units: number; feedback?: string } | null };
 type Reports = { termId: string; snapshot?: { average?: number; subjects?: { name: string; total: number; grade: string }[]; promotion?: string }; updatedAt: string }[];
+type AssignedSubject = { subjectId: string; name: string; compulsory: boolean };
+const tabs = ["Class history", "Attendance", "Assigned subjects", "Assignments", "Reports"] as const;
 
 export default function ParentChildPage() {
   const params = useParams<{ studentId: string }>();
@@ -16,6 +18,8 @@ export default function ParentChildPage() {
   const [attendance, setAttendance] = useState<Attendance>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [reports, setReports] = useState<Reports>([]);
+  const [subjects, setSubjects] = useState<AssignedSubject[]>([]);
+  const [tab, setTab] = useState<(typeof tabs)[number]>(tabs[0]);
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -25,7 +29,8 @@ export default function ParentChildPage() {
       api<Attendance>(`/api/parent/children/${id}/attendance`, { signal: controller.signal }),
       api<Assignment[]>(`/api/parent/children/${id}/assignments`, { signal: controller.signal }),
       api<Reports>(`/api/parent/children/${id}/results`, { signal: controller.signal }),
-    ]).then(([a, b, c, d]) => { setProfile(a); setAttendance(b); setAssignments(c); setReports(d); })
+      api<AssignedSubject[]>(`/api/parent/children/${id}/subjects`, { signal: controller.signal }),
+    ]).then(([a, b, c, d, e]) => { setProfile(a); setAttendance(b); setAssignments(c); setReports(d); setSubjects(e); })
       .catch((issue: Error) => { if (!controller.signal.aborted) setError(issue.message); });
     return () => controller.abort();
   }, [params.studentId]);
@@ -35,10 +40,14 @@ export default function ParentChildPage() {
     {!profile && !error && <p role="status" className="text-sm text-muted">Loading student records…</p>}
     {profile && <>
       <header><h1 className="text-3xl font-bold">{profile.student.firstName} {profile.student.lastName}</h1><p className="mt-1 text-sm text-muted">{profile.student.StudentID} · {profile.student.class}{profile.student.department ? ` · ${profile.student.department}` : ""}</p></header>
-      <section className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">Class history</h2><ul className="mt-3 divide-y divide-border">{profile.enrollments.map((item) => <li key={`${item.sessionId}/${item.className}`} className="py-2 text-sm">{item.className}{item.departmentName ? ` · ${item.departmentName}` : ""}</li>)}</ul></section>
-      <section className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">Attendance</h2>{attendance.length ? <ul className="mt-3 divide-y divide-border">{attendance.map((row) => <li key={row.sessionId} className="flex justify-between gap-3 py-2 text-sm"><span>{row.className} · {row.eligibleDays} recorded days</span><span>{row.present} present · {row.absent} absent · {row.percentage ?? "—"}%</span></li>)}</ul> : <p className="mt-2 text-sm text-muted">No attendance registers have been recorded.</p>}</section>
-      <section className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">Assignments</h2>{assignments.length ? <ul className="mt-3 divide-y divide-border">{assignments.map((item, i) => <li key={`${item.label}/${i}`} className="py-3 text-sm"><p className="font-medium">{item.subject} · {item.label}</p><p className="text-muted">Due {item.deadline} · {item.submittedAt ? `Submitted ${new Date(item.submittedAt).toLocaleDateString()}` : item.overdue ? "Overdue" : "Not submitted"}</p>{item.score && <p className="mt-1">Score: {item.score.units}{item.score.feedback ? ` · ${item.score.feedback}` : ""}</p>}</li>)}</ul> : <p className="mt-2 text-sm text-muted">No published assignments.</p>}</section>
-      <section className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">Published reports</h2>{reports.length ? reports.map((report) => <article key={report.termId} className="mt-3 border-t border-border pt-3"><p className="font-medium">Term average: {report.snapshot?.average?.toFixed(1) ?? "—"} · {report.snapshot?.promotion ?? ""}</p><ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">{report.snapshot?.subjects?.map((subject) => <li key={subject.name}>{subject.name}: {subject.total} ({subject.grade})</li>)}</ul></article>) : <p className="mt-2 text-sm text-muted">No published, fully paid reports are available.</p>}</section>
+      <nav aria-label="Student details" className="flex gap-2 overflow-x-auto border-b border-border">
+        {tabs.map((label) => <button key={label} type="button" aria-current={tab === label ? "page" : undefined} onClick={() => setTab(label)} className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium ${tab === label ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`}>{label}</button>)}
+      </nav>
+      {tab === "Class history" && <section className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">Class history</h2><ul className="mt-3 divide-y divide-border">{profile.enrollments.map((item) => <li key={`${item.sessionId}/${item.className}`} className="py-2 text-sm">{item.className}{item.departmentName ? ` · ${item.departmentName}` : ""}</li>)}</ul></section>}
+      {tab === "Attendance" && <section className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">Attendance</h2>{attendance.length ? <ul className="mt-3 divide-y divide-border">{attendance.map((row) => { const subjects = [...new Set(row.records.map((record) => record.subjectName))]; return <li key={`${row.sessionId}/${row.className}`} className="py-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{row.className} · {row.eligibleDays} recorded days</span><span>{row.present} present · {row.absent} absent · {row.percentage ?? "—"}%</span></div>{subjects.some((name) => name !== "Class register") && <ul className="mt-2 grid gap-1 pl-3 text-xs text-muted sm:grid-cols-2">{subjects.filter((name) => name !== "Class register").map((name) => { const records = row.records.filter((record) => record.subjectName === name); const present = records.filter((record) => record.present).length; return <li key={name}>{name}: {present}/{records.length} sessions present</li>; })}</ul>}</li>; })}</ul> : <p className="mt-2 text-sm text-muted">No attendance registers have been recorded.</p>}</section>}
+      {tab === "Assigned subjects" && <section className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">Assigned subjects</h2>{subjects.length ? <ul className="mt-3 divide-y divide-border">{subjects.map((item) => <li key={item.subjectId} className="flex justify-between gap-3 py-2 text-sm"><span>{item.name}</span><span className="text-muted">{item.compulsory ? "Compulsory" : "Optional"}</span></li>)}</ul> : <p className="mt-2 text-sm text-muted">No assigned subjects are available.</p>}</section>}
+      {tab === "Assignments" && <section className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">Assignments</h2>{assignments.length ? <ul className="mt-3 divide-y divide-border">{assignments.map((item, i) => <li key={`${item.label}/${i}`} className="py-3 text-sm"><p className="font-medium">{item.subject} · {item.label}</p><p className="text-muted">Due {item.deadline} · {item.submittedAt ? `Submitted ${new Date(item.submittedAt).toLocaleDateString()}` : item.overdue ? "Overdue" : "Not submitted"}</p>{item.score && <p className="mt-1">Score: {item.score.units}{item.score.feedback ? ` · ${item.score.feedback}` : ""}</p>}</li>)}</ul> : <p className="mt-2 text-sm text-muted">No published assignments.</p>}</section>}
+      {tab === "Reports" && <section className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">Published reports</h2>{reports.length ? reports.map((report) => <article key={report.termId} className="mt-3 border-t border-border pt-3"><p className="font-medium">Term average: {report.snapshot?.average?.toFixed(1) ?? "—"} · {report.snapshot?.promotion ?? ""}</p><ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">{report.snapshot?.subjects?.map((subject) => <li key={subject.name}>{subject.name}: {subject.total} ({subject.grade})</li>)}</ul></article>) : <p className="mt-2 text-sm text-muted">No published, fully paid reports are available.</p>}</section>}
     </>}
   </div>;
 }

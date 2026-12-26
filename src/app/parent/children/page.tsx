@@ -10,6 +10,7 @@ type Child = {
   lastName: string;
   class: string;
   StudentID?: string;
+  studentID?: string;
   status?: string;
 };
 type Search = { name: string; admissionNumber: string };
@@ -141,14 +142,7 @@ export default function ChildrenPage() {
                 ))}
               </ul>
             )}
-            {family.pendingCount > 0 && (
-              <p className="mt-4 text-sm font-medium text-primary">
-                {family.pendingCount}{" "}
-                {family.pendingCount === 1 ? "request" : "requests"} awaiting
-                school review
-              </p>
-            )}
-            {family.requests?.some((request) => request.status === "rejected") && <div className="mt-3 space-y-1 text-sm">{family.requests.filter((request) => request.status === "rejected").map((request, index) => <p key={`${request.child?._id ?? index}/${index}`} className="text-red-700 dark:text-red-300">Link request for {request.child ? `${request.child.firstName} ${request.child.lastName}` : "a student"} was declined. Contact the school if you believe this was a mistake.</p>)}</div>}
+            {family.requests?.some((request) => request.status === "pending" || request.status === "rejected") && <div className="mt-4"><h3 className="text-sm font-semibold">Pending and rejected requests</h3><ul className="mt-2 divide-y divide-border">{family.requests.filter((request) => request.status === "pending" || request.status === "rejected").map((request, index) => <li key={`${request.child?._id ?? index}/${index}`} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><span><span className="font-medium">{request.child ? `${request.child.firstName} ${request.child.lastName}` : "Student details unavailable"}</span>{request.child && <span className="ml-2 text-muted">ID: {request.child.StudentID ?? request.child.studentID ?? "—"}</span>}</span><span className={`rounded-full px-2 py-1 text-xs ${request.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200" : "bg-primary/10 text-primary"}`}>{request.status === "pending" ? "Pending review" : "Rejected"}</span></li>)}</ul></div>}
           </>
         )}
       </section>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { MessageSquareText } from "lucide-react";
 import { usePortal } from "@/components/portal-context";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import { ChatMessage, ImagePicker } from "./chat-ui";
@@ -15,6 +16,30 @@ export type Notice = {
   createdAt: string;
   isRead?: boolean;
 };
+
+type ConversationContact = { studentId: string; student: string; name: string; parentId?: string };
+
+export function ConversationInbox({ side, contactsPath, basePath }: { side: "teacher" | "parent"; contactsPath: string; basePath: string }) {
+  const contacts = useResource<ConversationContact[]>(contactsPath, true);
+  const [selectedKey, setSelectedKey] = useState("");
+  const items = contacts.data ?? [];
+  const keyOf = (item: ConversationContact) => side === "teacher" ? `${item.studentId}/${item.parentId}` : item.studentId;
+  const selected = items.find((item) => keyOf(item) === selectedKey) ?? items[0];
+  const title = selected ? side === "parent" ? `Class teacher · ${selected.name}` : `Parent · ${selected.name}` : "Teacher conversations";
+  return <section className="overflow-hidden rounded-xl border border-border bg-surface">
+    <header className="border-b border-border px-4 py-4"><h1 className="text-xl font-semibold">Teacher chat</h1><p className="mt-1 text-sm text-muted">{side === "parent" ? "Chat with your child’s class teacher." : "Chat with parents of students in your class."}</p></header>
+    <div className="grid min-h-[34rem] md:grid-cols-[17rem_minmax(0,1fr)]">
+      <aside aria-label={side === "parent" ? "Linked children" : "Parents in your class"} className="border-b border-border p-3 md:border-b-0 md:border-r">
+        <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-muted">{side === "parent" ? "Linked children" : "Parents · class students"}</h2>
+        {contacts.error && <p role="alert" className="p-2 text-sm text-red-700">{contacts.error}</p>}
+        {contacts.loading && <p role="status" className="p-2 text-sm text-muted">Loading conversations…</p>}
+        <ul className="space-y-1">{items.map((item) => { const key = keyOf(item); const active = key === keyOf(selected ?? item); return <li key={key}><button type="button" aria-current={active ? "page" : undefined} onClick={() => setSelectedKey(key)} className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-3 text-left ${active ? "bg-primary/10 text-primary" : "hover:bg-tint"}`}><span className="grid size-9 shrink-0 place-items-center rounded-full bg-tint"><MessageSquareText size={17} /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{side === "parent" ? item.student : item.name}</span><span className="block truncate text-xs text-muted">{side === "parent" ? "Class teacher" : item.student}</span></span></button></li>; })}</ul>
+        {!contacts.loading && !items.length && <p className="p-2 text-sm text-muted">No linked conversations are available.</p>}
+      </aside>
+      <div className="min-w-0 p-3 sm:p-4">{selected ? <Conversation key={keyOf(selected)} path={side === "parent" ? `${basePath}/${selected.studentId}` : `${basePath}/${selected.studentId}/${selected.parentId}`} side={side} name={title} /> : <div className="grid h-full min-h-64 place-items-center text-sm text-muted">Choose a conversation to begin.</div>}</div>
+    </div>
+  </section>;
+}
 
 export function Notices({ path, refresh }: { path: string; refresh?: number }) {
   return <NoticeFeed key={refresh} path={path} />;
@@ -156,6 +181,7 @@ export function Conversation({
               await send(path, "POST", { body, ...(imageData ? { imageData } : {}) });
               form.reset();
               setImageData(undefined);
+              reload();
             });
           }}
         >

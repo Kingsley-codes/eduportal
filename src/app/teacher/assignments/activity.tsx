@@ -20,7 +20,7 @@ import { TeacherRelationships } from "./relationships";
 import { TeacherAttendance } from "./attendance";
 import { StudentAssignments, TeacherCoursework } from "./coursework";
 import { TeacherPromotions, TeacherReports } from "./reports";
-import { TeacherCommunication, TeacherNotes } from "./communication";
+import { TeacherCommunication, TeacherNotes, TeacherNotifications } from "./communication";
 import { TeachingFeedback, useTeaching } from "../teacher-workspace";
 import {
   activityLabel,
@@ -171,6 +171,7 @@ function TeachingWorkspace({
       {context.data && activity === "reports" && <TeacherReports base={base} roster={context.data.roster} dirty={flag} />}
       {context.data && activity === "promotions" && <TeacherPromotions base={base} roster={context.data.roster} dirty={flag} />}
       {context.data && activity === "communication" && <TeacherCommunication base={base} />}
+      {context.data && activity === "notifications" && <TeacherNotifications base={base} />}
       {context.data && activity === "notes" && <TeacherNotes base={base} roster={context.data.roster} subject={subject} />}
       {studentDetail && (
         <Dialog label="Student details" onClose={() => setStudentDetail(undefined)}>

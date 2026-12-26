@@ -3,7 +3,7 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import { Bell, Menu } from "lucide-react";
 import type { Category } from "@/lib/api";
 import Dialog from "./dialog";
 import PortalProvider from "./portal-context";
@@ -139,16 +139,23 @@ export function WorkspaceShell({
         </Dialog>
       )}
       <div className="min-w-0 flex-1">
-        <main id="main" className={pageClass}>
-          <button
-            type="button"
-            aria-label="Open navigation"
-            aria-haspopup="dialog"
-            onClick={() => setOpen(true)}
-            className="mb-4 inline-flex size-11 items-center justify-center rounded-lg border border-border bg-surface hover:bg-tint lg:hidden"
-          >
-            <Menu size={21} />
-          </button>
+        <main id="main" className={`${pageClass} relative`}>
+          <div className="mb-4 flex min-h-11 items-center justify-between">
+            <button
+              type="button"
+              aria-label="Open navigation"
+              aria-haspopup="dialog"
+              onClick={() => setOpen(true)}
+              className="inline-flex size-11 items-center justify-center rounded-lg border border-border bg-surface hover:bg-tint lg:hidden"
+            >
+              <Menu size={21} />
+            </button>
+            {(category === "parent" || category === "student") && (
+              <Link href={`/${category}/notifications`} aria-label="Open notifications" title="Notifications" className="ml-auto inline-flex size-11 items-center justify-center rounded-full border border-border bg-surface text-foreground hover:bg-tint">
+                <Bell size={20} />
+              </Link>
+            )}
+          </div>
           {children}
         </main>
         {mobileNavigation && (
