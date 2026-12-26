@@ -6,6 +6,7 @@ import { ResponsiveTable, TableCell } from "@/components/operations/responsive-t
 import { RecordRow } from "@/components/operations/record-table";
 import { usePortal } from "@/components/portal-context";
 import { naira } from "@/lib/money";
+import { secondaryClass } from "@/lib/api";
 import {
   Feedback,
   Field,
@@ -19,6 +20,7 @@ import {
 
 type Transaction = {
   _id: string;
+  transactionId?: string;
   txRef?: string;
   providerReference?: string;
   kind: string;
@@ -29,6 +31,7 @@ type Transaction = {
   createdAt: string;
   notes?: string;
   reason?: string;
+  paidBy?: { type: "student" | "parent"; id?: string; name?: string };
   student?: { firstName: string; lastName: string; StudentID?: string; studentID?: string };
   assessment?: { sessionName: string; termName: string; className: string; totalKobo: number };
 };
@@ -45,11 +48,26 @@ function periodBounds(period: string) {
   monday.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   const start = new Date(date);
   const end = new Date(date);
-  if (period === "yesterday") start.setUTCDate(start.getUTCDate() - 1), end.setTime(start.getTime());
-  if (period === "this-week") start.setTime(monday.getTime()), end.setUTCDate(monday.getUTCDate() + 6);
-  if (period === "last-week") end.setUTCDate(monday.getUTCDate() - 1), start.setUTCDate(monday.getUTCDate() - 7);
-  if (period === "this-month") start.setUTCDate(1), end.setUTCMonth(end.getUTCMonth() + 1, 0);
-  if (period === "last-month") start.setUTCMonth(start.getUTCMonth() - 1, 1), end.setUTCDate(0);
+  if (period === "yesterday") {
+    start.setUTCDate(start.getUTCDate() - 1);
+    end.setTime(start.getTime());
+  }
+  if (period === "this-week") {
+    start.setTime(monday.getTime());
+    end.setUTCDate(monday.getUTCDate() + 6);
+  }
+  if (period === "last-week") {
+    end.setUTCDate(monday.getUTCDate() - 1);
+    start.setUTCDate(monday.getUTCDate() - 7);
+  }
+  if (period === "this-month") {
+    start.setUTCDate(1);
+    end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  }
+  if (period === "last-month") {
+    start.setUTCMonth(start.getUTCMonth() - 1, 1);
+    end.setUTCDate(0);
+  }
   return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
 }
 
@@ -97,14 +115,14 @@ export default function TransactionsPage() {
         </div>
         {resource.data && <>
           <ResponsiveTable label="Transactions">
-            <thead role="rowgroup" className="bg-tint"><tr role="row"><th role="columnheader" scope="col">Student</th><th role="columnheader" scope="col">Session and term</th><th role="columnheader" scope="col">Class</th><th role="columnheader" scope="col">Transaction</th><th role="columnheader" scope="col">Amount</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Date</th><th role="columnheader" scope="col">Actions</th></tr></thead>
-            <tbody role="rowgroup">{resource.data.items.map((item) => <RecordRow key={item._id} label={item.txRef ?? item._id} onView={() => setSelected(item)}><TableCell label="Student">{item.student ? <><span className="block font-medium">{item.student.firstName} {item.student.lastName}</span><span className="text-xs text-muted">{item.student.StudentID ?? item.student.studentID ?? ""}</span></> : "Unavailable"}</TableCell><TableCell label="Session and term">{item.assessment ? <><span className="block font-medium">{item.assessment.termName}</span><span className="text-xs text-muted">{item.assessment.sessionName}</span></> : "—"}</TableCell><TableCell label="Class">{item.assessment?.className ?? "—"}</TableCell><TableCell label="Transaction" className="capitalize">{item.kind} · {item.method ?? item.provider}</TableCell><TableCell label="Amount">{naira(item.amountKobo)}</TableCell><TableCell label="Status" className="capitalize">{item.status}</TableCell><TableCell label="Date"><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></TableCell></RecordRow>)}</tbody>
+            <thead role="rowgroup" className="bg-tint"><tr role="row"><th role="columnheader" scope="col">Transaction ID</th><th role="columnheader" scope="col">Student</th><th role="columnheader" scope="col">Amount</th><th role="columnheader" scope="col">Payment method</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Date</th><th role="columnheader" scope="col">Actions</th></tr></thead>
+            <tbody role="rowgroup">{resource.data.items.map((item) => <RecordRow key={item._id} heading={item.transactionId ?? item._id} id={item.transactionId ?? item._id} label={item.transactionId ?? item._id} onView={() => setSelected(item)}><TableCell label="Student">{item.student ? <><span className="block font-medium">{item.student.firstName} {item.student.lastName}</span><span className="text-xs text-muted">{item.student.StudentID ?? item.student.studentID ?? ""}</span></> : "Unavailable"}</TableCell><TableCell label="Amount">{naira(item.amountKobo)}</TableCell><TableCell label="Payment method" className="capitalize">{item.method ?? (item.provider === "flutterwave" ? "Online · Flutterwave" : item.provider)}</TableCell><TableCell label="Status" className="capitalize">{item.status}</TableCell><TableCell label="Date"><time dateTime={item.createdAt} className="block">{new Date(item.createdAt).toLocaleDateString()}</time><span className="text-xs text-muted">{new Date(item.createdAt).toLocaleTimeString()}</span></TableCell></RecordRow>)}</tbody>
           </ResponsiveTable>
           {!resource.data.items.length && <p className="p-4 text-sm text-muted">No transactions match these filters.</p>}
           <Pagination data={resource.data} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />
         </>}
       </section>
-      {selected && <Dialog label="Transaction details" wide onClose={() => setSelected(undefined)}><div className="space-y-4 p-5 sm:p-7"><h2 className="text-xl font-semibold">{selected.kind} · {naira(selected.amountKobo)}</h2><dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-muted">Status</dt><dd className="capitalize">{selected.status}</dd></div><div><dt className="text-muted">Method</dt><dd>{selected.method ?? selected.provider}</dd></div><div><dt className="text-muted">Reference</dt><dd className="break-all">{selected.providerReference ?? selected.txRef ?? "—"}</dd></div><div><dt className="text-muted">Student</dt><dd>{selected.student?.firstName} {selected.student?.lastName} · {selected.student?.StudentID ?? selected.student?.studentID}</dd></div><div><dt className="text-muted">Assessment</dt><dd>{selected.assessment?.sessionName} · {selected.assessment?.termName}</dd></div><div><dt className="text-muted">Class</dt><dd>{selected.assessment?.className}</dd></div><div><dt className="text-muted">Recorded</dt><dd>{new Date(selected.createdAt).toLocaleString()}</dd></div>{selected.reason && <div><dt className="text-muted">Reason</dt><dd>{selected.reason}</dd></div>}{selected.notes && <div className="sm:col-span-2"><dt className="text-muted">Notes</dt><dd>{selected.notes}</dd></div>}</dl></div></Dialog>}
+      {selected && <Dialog label="Transaction details" wide onClose={() => setSelected(undefined)}><div className="space-y-4 p-5 pt-16 sm:p-7 sm:pt-16"><h2 className="text-xl font-semibold">{selected.transactionId ?? selected._id} · {naira(selected.amountKobo)}</h2><dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-muted">Status</dt><dd className="capitalize">{selected.status}</dd></div><div><dt className="text-muted">Method</dt><dd>{selected.method ?? selected.provider}</dd></div><div><dt className="text-muted">Reference</dt><dd className="break-all">{selected.providerReference ?? selected.txRef ?? "—"}</dd></div><div><dt className="text-muted">Student</dt><dd>{selected.student?.firstName} {selected.student?.lastName} · {selected.student?.StudentID ?? selected.student?.studentID}</dd></div><div><dt className="text-muted">Paid by</dt><dd>{selected.paidBy?.name ?? "—"} {selected.paidBy?.type ? `(${selected.paidBy.type})` : ""}</dd></div><div><dt className="text-muted">Class</dt><dd>{selected.assessment?.className}</dd></div><div><dt className="text-muted">Session</dt><dd>{selected.assessment?.sessionName}</dd></div><div><dt className="text-muted">Term</dt><dd>{selected.assessment?.termName}</dd></div><div><dt className="text-muted">Recorded</dt><dd>{new Date(selected.createdAt).toLocaleString()}</dd></div>{selected.reason && <div><dt className="text-muted">Reason</dt><dd>{selected.reason}</dd></div>}{selected.notes && <div className="sm:col-span-2"><dt className="text-muted">Notes</dt><dd>{selected.notes}</dd></div>}</dl><div className="flex justify-end"><button type="button" className={secondaryClass} onClick={() => setSelected(undefined)}>Close</button></div></div></Dialog>}
     </div>
   );
 }

@@ -40,10 +40,12 @@ export function AssessmentTable({
   items,
   showStudent = false,
   allowPayment = false,
+  paymentPath = "/api/parent/fees/payments",
 }: {
   items: Assessment[];
   showStudent?: boolean;
   allowPayment?: boolean;
+  paymentPath?: string;
 }) {
   const [detail, setDetail] = useState<Assessment>();
   if (!items.length)
@@ -175,7 +177,7 @@ export function AssessmentTable({
                 <p className="text-sm text-muted">Paid · {naira(detail.paidKobo ?? 0)} · Balance · {naira(detail.balanceKobo ?? detail.totalKobo)}</p>
                 {detail.payments?.length ? <div><h3 className="text-sm font-semibold">Payment history</h3><ul className="mt-1 divide-y divide-border">{detail.payments.map((entry) => <li key={entry._id} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{entry.kind} · {entry.status} · {new Date(entry.createdAt).toLocaleDateString()}</span><span>{naira(entry.amountKobo)} {entry.providerReference ? `· ${entry.providerReference}` : ""}</span></li>)}</ul></div> : null}
                 {showStudent && detail.payments?.some((entry) => entry.status === "successful" && ["online", "cash", "transfer"].includes(entry.kind)) && <FinanceAdjustment payments={detail.payments.filter((entry) => entry.status === "successful" && ["online", "cash", "transfer"].includes(entry.kind))} />}
-                {allowPayment && (detail.balanceKobo ?? detail.totalKobo) > 0 && <PayFee assessment={detail} />}
+                {allowPayment && (detail.balanceKobo ?? detail.totalKobo) > 0 && <PayFee assessment={detail} paymentPath={paymentPath} />}
               </>
             )}
             <button
@@ -219,7 +221,7 @@ function FinanceAdjustment({ payments }: { payments: NonNullable<Assessment["pay
   </div>;
 }
 
-function PayFee({ assessment }: { assessment: Assessment }) {
+function PayFee({ assessment, paymentPath }: { assessment: Assessment; paymentPath: string }) {
   const balance = assessment.balanceKobo ?? assessment.totalKobo ?? 0;
   const [amount, setAmount] = useState((balance / 100).toFixed(2));
   const [error, setError] = useState("");
@@ -232,7 +234,7 @@ function PayFee({ assessment }: { assessment: Assessment }) {
     }
     setBusy(true); setError("");
     try {
-      const result = await api<{ paymentUrl: string }>("/api/parent/fees/payments", { method: "POST", body: JSON.stringify({ assessmentId: assessment._id, amountKobo }) });
+      const result = await api<{ paymentUrl: string }>(paymentPath, { method: "POST", body: JSON.stringify({ assessmentId: assessment._id, amountKobo }) });
       window.location.assign(result.paymentUrl);
     } catch (issue) { setError((issue as Error).message); setBusy(false); }
   }
@@ -259,9 +261,11 @@ export function StudentFees({ category }: { category: "student" | "parent" }) {
   }>(category === "parent" ? `/api/parent/fees?${feeQuery}` : "/api/student/fees");
   useEffect(() => {
     if (category === "parent" && resource.data && !defaultFiltersSet) {
-      setDefaultFiltersSet(true);
-      setSessionId(resource.data.activeSessionId ?? "");
-      setTermId(resource.data.activeTermId ?? "");
+      void Promise.resolve().then(() => {
+        setDefaultFiltersSet(true);
+        setSessionId(resource.data?.activeSessionId ?? "");
+        setTermId(resource.data?.activeTermId ?? "");
+      });
     }
   }, [category, resource.data, defaultFiltersSet]);
   return (
@@ -288,7 +292,7 @@ export function StudentFees({ category }: { category: "student" | "parent" }) {
               </Select>
             </div>
           )}
-          <AssessmentTable items={resource.data.items} showStudent={category === "parent"} allowPayment={category === "parent"} />
+          <AssessmentTable items={resource.data.items} showStudent={category === "parent"} allowPayment paymentPath={category === "parent" ? "/api/parent/fees/payments" : "/api/student/fees/payments"} />
           {category === "parent" && <Pagination data={resource.data} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />}
         </section>
       )}

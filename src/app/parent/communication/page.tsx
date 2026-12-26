@@ -8,6 +8,7 @@ import {
   Select,
   useResource,
 } from "@/components/operations/shared";
+import { ParentSupportTickets } from "@/components/operations/support-tickets";
 
 export default function FamilyCommunication() {
   const resource = useResource<
@@ -49,6 +50,7 @@ export default function FamilyCommunication() {
         />
       )}
       <Notices path="/api/parent/notices" />
+      <ParentSupportTickets />
     </div>
   );
 }

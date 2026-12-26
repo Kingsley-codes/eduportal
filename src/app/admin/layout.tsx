@@ -15,6 +15,7 @@ import {
   BriefcaseBusiness,
   FolderKanban,
   ArrowLeftRight,
+  LifeBuoy,
 } from "lucide-react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import Workspace from "@/components/workspace";
@@ -74,6 +75,7 @@ const links: SidebarLink[] = [
     icon: ArrowLeftRight,
     requiredRoles: ["superadmin", "finance"],
   },
+  { href: "/admin/support", label: "Parent support", icon: LifeBuoy },
   {
     href: "/admin/audit",
     label: "Audit logs",
@@ -97,13 +99,13 @@ const areas: SidebarArea[] = [
     href: "/admin/academics",
     label: "Operations",
     icon: BriefcaseBusiness,
-    links: links.slice(4, 11),
+    links: links.slice(4, 12),
   },
   {
     href: "/admin/recovery",
     label: "Account",
     icon: FolderKanban,
-    links: links.slice(11),
+    links: links.slice(12),
   },
 ];
 

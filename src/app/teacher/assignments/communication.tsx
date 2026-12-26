@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Dialog from "@/components/dialog";
 import { Conversation, Notices } from "@/components/operations/class-inbox";
 import {
@@ -13,6 +13,7 @@ import {
   useResource,
 } from "@/components/operations/shared";
 import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
+import { usePortal } from "@/components/portal-context";
 import type { RosterStudent } from "../teaching";
 
 type Contact = {
@@ -120,6 +121,7 @@ type Note = {
   teacherName: string;
   body: string;
   createdAt: string;
+  replies?: { _id: string; teacherId: string; teacherName: string; body: string; createdAt: string }[];
 };
 
 function StudentProfile({
@@ -183,10 +185,19 @@ export function TeacherNotes({
   roster: RosterStudent[];
   subject: boolean;
 }) {
+  const { category } = usePortal();
   const resource = useResource<Note[]>(`${base}/notes`, true);
+  const reload = resource.reload;
   const action = useAction();
   const [student, setStudent] = useState("");
   const [profile, setProfile] = useState("");
+  useEffect(() => {
+    const origin = process.env.NEXT_PUBLIC_BACKEND_URL || (window.location.port === "3000" ? `${window.location.protocol}//${window.location.hostname}:4000` : window.location.origin);
+    const url = new URL("/ws", origin); url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    const socket = new WebSocket(url);
+    socket.addEventListener("message", (event) => { try { if (JSON.parse(String(event.data)).type === "teacher-note") reload(); } catch { /* Ignore other socket events. */ } });
+    return () => socket.close();
+  }, [category, base, reload]);
   return (
     <div className="space-y-4">
       {subject && (
@@ -245,7 +256,7 @@ export function TeacherNotes({
         />
         {resource.data?.map((item) => (
           <div key={item._id} className="rounded-lg border border-border p-3">
-            <details>
+            <details open>
               <summary className="cursor-pointer font-medium">
                 {roster.find(({ studentId }) => studentId === item.studentId)
                   ?.name ?? "Student"}{" "}
@@ -254,6 +265,13 @@ export function TeacherNotes({
               <p className="mt-2 whitespace-pre-wrap break-words text-sm">
                 {item.body}
               </p>
+              <ul className="mt-3 space-y-2 border-l-2 border-border pl-3">
+                {item.replies?.map((reply) => <li key={reply._id} className={`rounded-lg p-2 text-sm ${reply.teacherId ? "bg-tint" : ""}`}><p className="text-xs text-muted">{reply.teacherName} · {new Date(reply.createdAt).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap">{reply.body}</p></li>)}
+              </ul>
+              <form className="mt-3 flex items-end gap-2" onSubmit={(event) => {
+                event.preventDefault(); const form = event.currentTarget; const body = new FormData(form).get("body");
+                void action.run(async () => { await send(`${base}/notes/${item._id}/replies`, "POST", { body }); form.reset(); resource.reload(); });
+              }}><label className="grid flex-1 gap-1 text-xs font-medium">Reply in teacher chat<textarea className={inputClass} name="body" rows={2} required maxLength={2000} /></label><button className={secondaryClass} disabled={action.busy}>Send</button></form>
             </details>
             <p className="my-2 text-xs text-muted">
               {item.teacherName} ·{" "}
