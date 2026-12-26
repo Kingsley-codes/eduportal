@@ -508,6 +508,7 @@ function Assignments({ catalog }: { catalog: Catalog }) {
           retry={rows.reload}
         />
         {visibleRows && (
+          <>
           <ResponsiveTable label="Teaching assignments">
             <thead role="rowgroup" className="bg-tint">
               <tr role="row">
@@ -551,6 +552,7 @@ function Assignments({ catalog }: { catalog: Catalog }) {
             </tbody>
           </ResponsiveTable>
           <Pagination data={{ items: pageRows ?? [], total: visibleRows?.length ?? 0, page: tablePage, pageSize: tablePageSize }} update={setTablePage} pageSize={tablePageSize} changePageSize={(value) => { setTablePageSize(value); setTablePage(1); }} />
+          </>
         )}
       </section>
       {selected && (

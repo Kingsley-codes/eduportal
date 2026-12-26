@@ -50,7 +50,7 @@ function TeachingWorkspace({
   const context = useResource<Context>(base, true);
   const { setDirtyForm } = useTeaching();
   const formId = useId();
-  const [studentDetail, setStudentDetail] = useState<{ studentId?: string; name: string; email?: string; admissionNumber: string; className?: string; department?: string; photoUrl?: string; attendance?: { present: number; total: number }; fee?: { paidKobo: number; totalKobo: number; status?: string } | null; family?: Array<{ name: string; email?: string; phone?: string; parentId: string }>; work?: { submitted: number; scored: number }; classTeacher?: { name: string; email?: string; id: string }>();
+  const [studentDetail, setStudentDetail] = useState<{ studentId?: string; name: string; email?: string; admissionNumber: string; className?: string; department?: string; photoUrl?: string; attendance?: { present: number; total: number }; fee?: { paidKobo: number; totalKobo: number; status?: string } | null; family?: Array<{ name: string; email?: string; phone?: string; parentId: string }>; work?: { submitted: number; scored: number }; classTeacher?: { name: string; email?: string; id: string } }>();
   const [familyConversation, setFamilyConversation] = useState<{ parentId: string; name: string }>();
   const [rosterPage, setRosterPage] = useState(1);
   const [rosterPageSize, setRosterPageSize] = useState(20);
