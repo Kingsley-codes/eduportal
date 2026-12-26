@@ -12,6 +12,7 @@ import {
   Feedback,
   Heading,
   Pagination,
+  Select,
   SessionFields,
   useResource,
   type Catalog,
