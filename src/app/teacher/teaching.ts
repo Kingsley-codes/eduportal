@@ -27,6 +27,7 @@ export type RosterStudent = {
   studentId: string;
   enrollmentId: string;
   name: string;
+  email?: string;
   admissionNumber: string;
   subjectIds: string[];
 };

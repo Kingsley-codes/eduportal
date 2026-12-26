@@ -5,6 +5,7 @@ import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import {
   Feedback,
   Field,
+  Pagination,
   Select,
   panel,
   send,
@@ -604,6 +605,14 @@ function ScoreForm({
   const [changed, setChanged] = useState<
     Record<string, { marks: string; feedback?: string }>
   >({});
+  const [studentPage, setStudentPage] = useState(1);
+  const [studentPageSize, setStudentPageSize] = useState(20);
+  const studentPageData = {
+    items: book.students.slice((studentPage - 1) * studentPageSize, studentPage * studentPageSize),
+    total: book.students.length,
+    page: studentPage,
+    pageSize: studentPageSize,
+  };
   const complete = recordedCount(book, item._id);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -691,7 +700,7 @@ function ScoreForm({
               </tr>
             </thead>
             <tbody>
-              {book.students.map((student) => {
+              {studentPageData.items.map((student) => {
                 const existing = student.scores.find(
                   ({ componentId }) => componentId === item._id,
                 );
@@ -783,6 +792,7 @@ function ScoreForm({
             </tbody>
           </table>
         </div>
+        <Pagination data={studentPageData} update={setStudentPage} pageSize={studentPageSize} changePageSize={(value) => { setStudentPageSize(value); setStudentPage(1); }} />
         {subject && book.students.length > 0 && (
           <>
             {!item.published && (
@@ -854,6 +864,8 @@ export function TeacherCoursework({
   const [configure, setConfigure] = useState(false);
   const [notice, setNotice] = useState("");
   const [unsaved, setUnsaved] = useState(false);
+  const [performancePage, setPerformancePage] = useState(1);
+  const [performancePageSize, setPerformancePageSize] = useState(20);
   function flag(value: boolean) {
     setUnsaved(value);
     dirty(value);
@@ -866,6 +878,8 @@ export function TeacherCoursework({
   const book =
     resource.data?.find((item) => item._id === bookId) ?? resource.data?.[0];
   const component = book?.components.find((item) => item._id === componentId);
+  const performancePageNumber = Math.min(performancePage, Math.max(1, Math.ceil((book?.students.length ?? 0) / performancePageSize)));
+  const performanceRows = book?.students.slice((performancePageNumber - 1) * performancePageSize, performancePageNumber * performancePageSize) ?? [];
   function saved() {
     flag(false);
     setNotice("Changes saved.");
@@ -1057,7 +1071,7 @@ export function TeacherCoursework({
                       </tr>
                     </thead>
                     <tbody>
-                      {book.students.map((student) => (
+                      {performanceRows.map((student) => (
                         <tr key={student.enrollmentId}>
                           <th scope="row">{student.name}</th>
                           {book.components.map((item) => (
@@ -1076,6 +1090,7 @@ export function TeacherCoursework({
                     </tbody>
                   </table>
                 </div>
+                <Pagination data={{ items: performanceRows, total: book.students.length, page: performancePageNumber, pageSize: performancePageSize }} update={setPerformancePage} pageSize={performancePageSize} changePageSize={(value) => { setPerformancePageSize(value); setPerformancePage(1); }} />
               </section>
             </>
           )}

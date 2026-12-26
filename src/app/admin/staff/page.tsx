@@ -44,6 +44,7 @@ export default function Staff() {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [data, setData] = useState<Directory | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -60,7 +61,7 @@ export default function Staff() {
     if (!permitted) return;
     let active = true;
     api<Directory>(
-      `/api/admin/staff?category=${category}&status=${status}&q=${encodeURIComponent(search)}&page=${page}`,
+      `/api/admin/staff?category=${category}&status=${status}&q=${encodeURIComponent(search)}&page=${page}&pageSize=${pageSize}`,
     )
       .then((value) => {
         if (active) setData(value);
@@ -71,7 +72,7 @@ export default function Staff() {
     return () => {
       active = false;
     };
-  }, [category, status, search, page, reload, permitted]);
+  }, [category, status, search, page, pageSize, reload, permitted]);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -311,6 +312,11 @@ export default function Staff() {
               {data.total} staff {data.total === 1 ? "member" : "members"}
             </span>
             <div className="flex items-center gap-3">
+              <label className="flex items-center gap-2 text-sm">Rows
+                <select className={inputClass} value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); setData(null); }}>
+                  {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+                </select>
+              </label>
               <button
                 disabled={page === 1}
                 className={secondaryClass}

@@ -19,6 +19,7 @@ import {
   Field,
   formGrid,
   Heading,
+  Pagination,
   panel,
   PlacementFields,
   Select,
@@ -460,6 +461,7 @@ function Progression({ catalog }: { catalog: Catalog }) {
   );
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [student, setStudent] = useState<Student>();
   const filtered =
     roster.data?.filter((entry) =>
@@ -467,7 +469,8 @@ function Progression({ catalog }: { catalog: Catalog }) {
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
     ) ?? [];
-  const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / 25)));
+  const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const pageData = { items: filtered.slice((current - 1) * pageSize, current * pageSize), total: filtered.length, page: current, pageSize };
   return (
     <section className="space-y-3 rounded-xl border border-border bg-surface">
       <div className="flex flex-wrap items-end justify-between gap-3 p-4">
@@ -499,6 +502,7 @@ function Progression({ catalog }: { catalog: Catalog }) {
         </p>
       )}
       {roster.data && (
+        <>
         <ResponsiveTable label="Enrollment roster">
           <thead role="rowgroup" className="bg-tint">
             <tr role="row">
@@ -510,7 +514,7 @@ function Progression({ catalog }: { catalog: Catalog }) {
             </tr>
           </thead>
           <tbody role="rowgroup">
-            {filtered.slice((current - 1) * 25, current * 25).map((item) => (
+            {pageData.items.map((item) => (
               <RecordRow
                 key={item._id}
                 id={
@@ -543,6 +547,8 @@ function Progression({ catalog }: { catalog: Catalog }) {
             ))}
           </tbody>
         </ResponsiveTable>
+        <Pagination data={pageData} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />
+        </>
       )}
       {selected && (
         <RecordDetails

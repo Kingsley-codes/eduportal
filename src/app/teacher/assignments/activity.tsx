@@ -1,11 +1,14 @@
 "use client";
 
 import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { Users } from "lucide-react";
+import Dialog from "@/components/dialog";
+import { api } from "@/lib/api";
 import {
   Feedback,
   Heading,
+  Pagination,
   Select,
   panel,
   useResource,
@@ -45,6 +48,9 @@ function TeachingWorkspace({
   const context = useResource<Context>(base, true);
   const { setDirtyForm } = useTeaching();
   const formId = useId();
+  const [studentDetail, setStudentDetail] = useState<{ name: string; email?: string; admissionNumber: string; className?: string; department?: string }>();
+  const [rosterPage, setRosterPage] = useState(1);
+  const [rosterPageSize, setRosterPageSize] = useState(20);
 
   useEffect(() => {
     return () => setDirtyForm((current) => (current === formId ? null : current));
@@ -57,6 +63,13 @@ function TeachingWorkspace({
     });
   }
   const subject = assignment.kind === "subject";
+  const roster = context.data?.roster ?? [];
+  const rosterPageData = {
+    items: roster.slice((rosterPage - 1) * rosterPageSize, rosterPage * rosterPageSize),
+    total: roster.length,
+    page: rosterPage,
+    pageSize: rosterPageSize,
+  };
   return (
     <>
       <section
@@ -92,26 +105,31 @@ function TeachingWorkspace({
             {subject ? "Subject roster" : "Class roster"}
           </h2>
           {context.data.roster.length ? (
+            <>
             <ResponsiveTable label={subject ? "Subject roster" : "Class roster"}>
               <thead role="rowgroup" className="bg-tint">
                 <tr role="row">
+                  <th role="columnheader" scope="col">Student ID</th>
                   <th role="columnheader" scope="col">Student</th>
-                  <th role="columnheader" scope="col">Admission number</th>
+                  <th role="columnheader" scope="col">Email</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                {context.data.roster.map((student) => (
+                {rosterPageData.items.map((student) => (
                   <tr role="row" key={student.enrollmentId}>
-                    <th role="rowheader" scope="row" className="font-medium">
-                      {student.name}
-                    </th>
-                    <TableCell label="Admission number" className="text-muted">
+                    <TableCell label="Student ID" className="text-muted">
                       {student.admissionNumber || "—"}
                     </TableCell>
+                    <th role="rowheader" scope="row" className="font-medium">
+                      <button type="button" className="text-left text-primary underline" onClick={() => { void api<{ name: string; email?: string; admissionNumber: string; className?: string; department?: string }>(`${base}/students/${student.studentId}`).then(setStudentDetail).catch(() => setStudentDetail({ name: student.name, email: student.email, admissionNumber: student.admissionNumber })); }}>{student.name}</button>
+                    </th>
+                    <TableCell label="Email">{student.email || "—"}</TableCell>
                   </tr>
                 ))}
               </tbody>
             </ResponsiveTable>
+            <Pagination data={rosterPageData} update={setRosterPage} pageSize={rosterPageSize} changePageSize={(value) => { setRosterPageSize(value); setRosterPage(1); }} />
+            </>
           ) : (
             <p className="p-4 text-sm text-muted">
               No students are enrolled in this {subject ? "subject" : "class"}.
@@ -155,6 +173,19 @@ function TeachingWorkspace({
       {context.data && activity === "promotions" && <TeacherPromotions base={base} roster={context.data.roster} dirty={flag} />}
       {context.data && activity === "communication" && <TeacherCommunication base={base} />}
       {context.data && activity === "notes" && <TeacherNotes base={base} roster={context.data.roster} subject={subject} />}
+      {studentDetail && (
+        <Dialog label="Student details" onClose={() => setStudentDetail(undefined)}>
+          <div className="space-y-3 p-5">
+            <h2 className="text-lg font-semibold">{studentDetail.name}</h2>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div><dt className="text-muted">Student ID</dt><dd>{studentDetail.admissionNumber || "—"}</dd></div>
+              <div><dt className="text-muted">Email</dt><dd>{studentDetail.email || "—"}</dd></div>
+              <div><dt className="text-muted">Class</dt><dd>{studentDetail.className ?? assignment.className}</dd></div>
+              {studentDetail.department && <div><dt className="text-muted">Department / arm</dt><dd>{studentDetail.department}</dd></div>}
+            </dl>
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }

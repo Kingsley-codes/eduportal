@@ -1,0 +1,110 @@
+"use client";
+
+import { useState } from "react";
+import Dialog from "@/components/dialog";
+import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
+import { RecordRow } from "@/components/operations/record-table";
+import { usePortal } from "@/components/portal-context";
+import { naira } from "@/lib/money";
+import {
+  Feedback,
+  Field,
+  Heading,
+  Pagination,
+  Select,
+  useResource,
+  type Catalog,
+  type Page,
+} from "@/components/operations/shared";
+
+type Transaction = {
+  _id: string;
+  txRef?: string;
+  providerReference?: string;
+  kind: string;
+  status: string;
+  provider: string;
+  method?: string;
+  amountKobo: number;
+  createdAt: string;
+  notes?: string;
+  reason?: string;
+  student?: { firstName: string; lastName: string; StudentID?: string; studentID?: string };
+  assessment?: { sessionName: string; termName: string; className: string; totalKobo: number };
+};
+
+const periods = [
+  ["today", "Today"], ["yesterday", "Yesterday"], ["this-week", "This week"],
+  ["last-week", "Last week"], ["this-month", "This month"], ["last-month", "Last month"], ["custom", "Custom"],
+] as const;
+
+function periodBounds(period: string) {
+  const today = new Date();
+  const date = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+  const monday = new Date(date);
+  monday.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  const start = new Date(date);
+  const end = new Date(date);
+  if (period === "yesterday") start.setUTCDate(start.getUTCDate() - 1), end.setTime(start.getTime());
+  if (period === "this-week") start.setTime(monday.getTime()), end.setUTCDate(monday.getUTCDate() + 6);
+  if (period === "last-week") end.setUTCDate(monday.getUTCDate() - 1), start.setUTCDate(monday.getUTCDate() - 7);
+  if (period === "this-month") start.setUTCDate(1), end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  if (period === "last-month") start.setUTCMonth(start.getUTCMonth() - 1, 1), end.setUTCDate(0);
+  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
+}
+
+export default function TransactionsPage() {
+  const { account } = usePortal();
+  const allowed = account.role === "superadmin" || account.role === "finance";
+  const catalog = useResource<Catalog>(allowed ? "/api/admin/academics" : null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [period, setPeriod] = useState("today");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [status, setStatus] = useState("");
+  const [method, setMethod] = useState("");
+  const [search, setSearch] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [termId, setTermId] = useState("");
+  const [selected, setSelected] = useState<Transaction>();
+  const bounds = period === "custom" ? { from, to } : periodBounds(period);
+  const invalidRange = period === "custom" && Boolean(from && to && from > to);
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize), status, method, sessionId, termId, q: search, ...bounds });
+  const resource = useResource<Page<Transaction>>(allowed && !invalidRange ? `/api/admin/fees/ledger?${query}` : null);
+  function resetPage() { setPage(1); }
+  return (
+    <div className="space-y-5">
+      <Heading title="Transactions">Review fee payments, refunds, and reversals.</Heading>
+      <Feedback error={invalidRange ? "The end date must be on or after the start date." : resource.error} loading={resource.loading} retry={resource.reload} />
+      <section className="overflow-hidden rounded-xl border border-border bg-surface">
+        <div className="flex flex-wrap items-end gap-3 p-4">
+          <Field label="Student or student ID" type="search" value={search} onChange={(event) => { setSearch(event.target.value); resetPage(); }} />
+          {catalog.data && <>
+            <Select label="Session" value={sessionId} onChange={(value) => { setSessionId(value); setTermId(""); resetPage(); }}><option value="">All sessions</option>{catalog.data.sessions.map((item) => <option key={item._id} value={item._id}>{item.name}</option>)}</Select>
+            <Select label="Term" value={termId} onChange={(value) => { setTermId(value); resetPage(); }}><option value="">All terms</option>{catalog.data.sessions.find((item) => item._id === sessionId)?.terms.map((item) => <option key={item._id} value={item._id}>{item.name}</option>)}</Select>
+          </>}
+          <Select label="Period" value={period} onChange={(value) => { setPeriod(value); resetPage(); }}>
+            {periods.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+          {period === "custom" && <><Field label="From (UTC)" type="date" value={from} onChange={(event) => { setFrom(event.target.value); resetPage(); }} /><Field label="Through (UTC)" type="date" value={to} onChange={(event) => { setTo(event.target.value); resetPage(); }} /></>}
+          <Select label="Status" value={status} onChange={(value) => { setStatus(value); resetPage(); }}>
+            <option value="">All statuses</option><option value="successful">Successful</option><option value="pending">Pending</option><option value="failed">Failed</option><option value="reversed">Reversed</option>
+          </Select>
+          <Select label="Payment method" value={method} onChange={(value) => { setMethod(value); resetPage(); }}>
+            <option value="">All methods</option><option value="flutterwave">Flutterwave</option><option value="manual">Cash or transfer</option>
+          </Select>
+        </div>
+        {resource.data && <>
+          <ResponsiveTable label="Transactions">
+            <thead role="rowgroup" className="bg-tint"><tr role="row"><th role="columnheader" scope="col">Student</th><th role="columnheader" scope="col">Session and term</th><th role="columnheader" scope="col">Class</th><th role="columnheader" scope="col">Transaction</th><th role="columnheader" scope="col">Amount</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Date</th><th role="columnheader" scope="col">Actions</th></tr></thead>
+            <tbody role="rowgroup">{resource.data.items.map((item) => <RecordRow key={item._id} label={item.txRef ?? item._id} onView={() => setSelected(item)}><TableCell label="Student">{item.student ? <><span className="block font-medium">{item.student.firstName} {item.student.lastName}</span><span className="text-xs text-muted">{item.student.StudentID ?? item.student.studentID ?? ""}</span></> : "Unavailable"}</TableCell><TableCell label="Session and term">{item.assessment ? <><span className="block font-medium">{item.assessment.termName}</span><span className="text-xs text-muted">{item.assessment.sessionName}</span></> : "—"}</TableCell><TableCell label="Class">{item.assessment?.className ?? "—"}</TableCell><TableCell label="Transaction" className="capitalize">{item.kind} · {item.method ?? item.provider}</TableCell><TableCell label="Amount">{naira(item.amountKobo)}</TableCell><TableCell label="Status" className="capitalize">{item.status}</TableCell><TableCell label="Date"><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></TableCell></RecordRow>)}</tbody>
+          </ResponsiveTable>
+          {!resource.data.items.length && <p className="p-4 text-sm text-muted">No transactions match these filters.</p>}
+          <Pagination data={resource.data} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />
+        </>}
+      </section>
+      {selected && <Dialog label="Transaction details" wide onClose={() => setSelected(undefined)}><div className="space-y-4 p-5 sm:p-7"><h2 className="text-xl font-semibold">{selected.kind} · {naira(selected.amountKobo)}</h2><dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-muted">Status</dt><dd className="capitalize">{selected.status}</dd></div><div><dt className="text-muted">Method</dt><dd>{selected.method ?? selected.provider}</dd></div><div><dt className="text-muted">Reference</dt><dd className="break-all">{selected.providerReference ?? selected.txRef ?? "—"}</dd></div><div><dt className="text-muted">Student</dt><dd>{selected.student?.firstName} {selected.student?.lastName} · {selected.student?.StudentID ?? selected.student?.studentID}</dd></div><div><dt className="text-muted">Assessment</dt><dd>{selected.assessment?.sessionName} · {selected.assessment?.termName}</dd></div><div><dt className="text-muted">Class</dt><dd>{selected.assessment?.className}</dd></div><div><dt className="text-muted">Recorded</dt><dd>{new Date(selected.createdAt).toLocaleString()}</dd></div>{selected.reason && <div><dt className="text-muted">Reason</dt><dd>{selected.reason}</dd></div>}{selected.notes && <div className="sm:col-span-2"><dt className="text-muted">Notes</dt><dd>{selected.notes}</dd></div>}</dl></div></Dialog>}
+    </div>
+  );
+}

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import Dialog from "@/components/dialog";
 import { usePortal } from "@/components/portal-context";
 import {
   AssessmentTable,
@@ -17,7 +18,81 @@ import {
   type Page,
 } from "@/components/operations/shared";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
-import { parseKobo } from "@/lib/money";
+import { naira, parseKobo } from "@/lib/money";
+
+type PaymentStudent = { _id: string; name: string; studentId: string };
+function ManualPaymentDialog({ close, saved }: { close: () => void; saved: () => void }) {
+  const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState<PaymentStudent[]>([]);
+  const [student, setStudent] = useState<PaymentStudent>();
+  const [options, setOptions] = useState<Assessment[]>([]);
+  const [sessionId, setSessionId] = useState("");
+  const [termId, setTermId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<"cash" | "transfer">("cash");
+  const [reference, setReference] = useState("");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (query.trim().length < 1 || student) return;
+    const timer = setTimeout(() => {
+      void api<PaymentStudent[]>(`/api/admin/fees/students/search?q=${encodeURIComponent(query.trim())}`)
+        .then(setMatches).catch((issue) => setError((issue as Error).message));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query, student]);
+
+  useEffect(() => {
+    if (!student) { setOptions([]); setSessionId(""); setTermId(""); return; }
+    let cancelled = false;
+    void api<{ items: Assessment[] }>(`/api/admin/fees/assessments?studentId=${student._id}&page=1&pageSize=100`)
+      .then((data) => { if (!cancelled) setOptions(data.items); })
+      .catch((issue) => { if (!cancelled) setError((issue as Error).message); });
+    return () => { cancelled = true; };
+  }, [student]);
+
+  const sessions = Array.from(new Map(options.map((item) => [item.sessionId, item.sessionName])).entries());
+  const terms = options.filter((item) => item.sessionId === sessionId);
+  const assessment = terms.find((item) => item.termId === termId);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!assessment) { setError("Choose a session and term."); return; }
+    let amountKobo: number;
+    try { amountKobo = parseKobo(amount); } catch (issue) { setError((issue as Error).message); return; }
+    setError(""); setBusy(true);
+    try {
+      await api("/api/admin/fees/payments/manual", { method: "POST", body: JSON.stringify({ assessmentId: assessment._id, amountKobo, method, ...(reference ? { reference } : {}), ...(notes ? { notes } : {}) }) });
+      saved();
+    } catch (issue) { setError((issue as Error).message); }
+    finally { setBusy(false); }
+  }
+  return (
+    <Dialog label="Record manual payment" wide onClose={close}>
+      <div className="space-y-4 p-5 sm:p-7">
+        <h2 className="text-xl font-semibold">Record cash or transfer payment</h2>
+        <label className="grid gap-1 text-sm font-medium">Search student ID
+          <input className={inputClass} value={query} onChange={(event) => { setQuery(event.target.value); setStudent(undefined); setMatches([]); setError(""); }} placeholder="Start typing a student ID" autoComplete="off" />
+        </label>
+        {matches.length > 0 && <ul className="max-h-52 overflow-auto rounded-lg border border-border">{matches.map((item) => <li key={item._id}><button type="button" className="flex min-h-11 w-full justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-tint" onClick={() => { setStudent(item); setQuery(`${item.name} · ${item.studentId}`); setMatches([]); }}><span>{item.name}</span><span className="text-muted">{item.studentId}</span></button></li>)}</ul>}
+        {student && <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+          <p className="text-sm text-muted sm:col-span-2">{student.name} · {student.studentId}</p>
+          <label className="grid gap-1 text-sm font-medium">Session<select className={inputClass} value={sessionId} required onChange={(event) => { setSessionId(event.target.value); setTermId(""); }}><option value="">Choose session</option>{sessions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <label className="grid gap-1 text-sm font-medium">Term and fees<select className={inputClass} value={termId} required onChange={(event) => setTermId(event.target.value)} disabled={!sessionId}><option value="">Choose term</option>{terms.map((item) => <option key={item._id} value={item.termId} disabled={item.status !== "configured" || (item.balanceKobo ?? 0) <= 0}>{item.termName} · {naira(item.totalKobo ?? 0)} assessed · {naira(item.balanceKobo ?? 0)} due</option>)}</select></label>
+          {assessment && <p className="text-sm text-muted sm:col-span-2">Paid {naira(assessment.paidKobo ?? 0)} of {naira(assessment.totalKobo ?? 0)} · Balance {naira(assessment.balanceKobo ?? 0)}</p>}
+          <label className="grid gap-1 text-sm font-medium">Amount (₦)<input className={inputClass} required value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" /></label>
+          <label className="grid gap-1 text-sm font-medium">Method<select className={inputClass} value={method} onChange={(event) => setMethod(event.target.value as "cash" | "transfer")}><option value="cash">Cash</option><option value="transfer">Bank transfer</option></select></label>
+          <label className="grid gap-1 text-sm font-medium">Reference<input className={inputClass} value={reference} onChange={(event) => setReference(event.target.value)} /></label>
+          <label className="grid gap-1 text-sm font-medium">Notes<input className={inputClass} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+          {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300 sm:col-span-2">{error}</p>}
+          <button className={buttonClass} disabled={busy || !assessment}>{busy ? "Saving…" : "Record payment"}</button>
+        </form>}
+        {!student && error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+      </div>
+    </Dialog>
+  );
+}
 
 export default function FeeAssessmentsPage() {
   const { account } = usePortal();
@@ -25,38 +100,32 @@ export default function FeeAssessmentsPage() {
   const catalog = useResource<Catalog>(allowed ? "/api/admin/academics" : null);
   const [sessionId, setSessionId] = useState("");
   const [termId, setTermId] = useState("");
+  const [className, setClassName] = useState("");
   const [page, setPage] = useState(1);
-  const [paymentAssessment, setPaymentAssessment] = useState("");
-  const [paymentAmount, setPaymentAmount] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("cash");
-  const [paymentReference, setPaymentReference] = useState("");
-  const [paymentNote, setPaymentNote] = useState("");
-  const [paymentError, setPaymentError] = useState("");
-  const [paymentBusy, setPaymentBusy] = useState(false);
-  const query = new URLSearchParams({ sessionId, termId, page: String(page) });
-  const assessments = useResource<Page<Assessment>>(
-    allowed ? `/api/admin/fees/assessments?${query}` : null,
+  const [pageSize, setPageSize] = useState(20);
+  const [manualPayment, setManualPayment] = useState(false);
+  const [defaultFiltersSet, setDefaultFiltersSet] = useState(false);
+  useEffect(() => {
+    if (catalog.data && !defaultFiltersSet) {
+      setDefaultFiltersSet(true);
+      setSessionId(catalog.data.school?.activeSessionId ?? "");
+      setTermId(catalog.data.school?.activeTermId ?? "");
+    }
+  }, [catalog.data, defaultFiltersSet]);
+  const query = new URLSearchParams({ sessionId, termId, className, page: String(page), pageSize: String(pageSize) });
+  const assessments = useResource<Page<Assessment> & { classes: string[] }>(
+    allowed && defaultFiltersSet ? `/api/admin/fees/assessments?${query}` : null,
   );
   if (!allowed) return <Feedback error="Finance access is required." />;
-  async function recordPayment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const amountKobo = parseKobo(paymentAmount);
-    if (!amountKobo || !paymentAssessment) { setPaymentError("Choose a student assessment and enter a valid amount."); return; }
-    setPaymentBusy(true); setPaymentError("");
-    try {
-      await api("/api/admin/fees/payments/manual", { method: "POST", body: JSON.stringify({ assessmentId: paymentAssessment, amountKobo, method: paymentMethod, ...(paymentReference ? { reference: paymentReference } : {}), ...(paymentNote ? { notes: paymentNote } : {}) }) });
-      setPaymentAmount(""); setPaymentReference(""); setPaymentNote(""); assessments.reload();
-    } catch (issue) { setPaymentError((issue as Error).message); }
-    finally { setPaymentBusy(false); }
-  }
   return (
     <div className="space-y-5">
       <Heading
         title="Student fee assessments"
         action={
-          <Link className={secondaryClass} href="/admin/fees">
-            Fee structures
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link className={secondaryClass} href="/admin/fees">Fee structures</Link>
+            <button className={buttonClass} onClick={() => setManualPayment(true)}>Record payment</button>
+          </div>
         }
       >
         Review the fee schedule applied to each enrolled student when a term
@@ -81,30 +150,24 @@ export default function FeeAssessmentsPage() {
               update={(session, term) => {
                 setSessionId(session);
                 setTermId(term);
+                setClassName("");
                 setPage(1);
               }}
             />
+            <Select label="Class" value={className} onChange={(value) => { setClassName(value); setPage(1); }}>
+              <option value="">All classes</option>
+              {(assessments.data?.classes ?? []).map((value) => <option key={value} value={value}>{value}</option>)}
+            </Select>
           </div>
         )}
         {assessments.data && (
           <>
             <AssessmentTable items={assessments.data.items} showStudent />
-            <Pagination data={assessments.data} update={setPage} />
+            <Pagination data={assessments.data} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />
           </>
         )}
       </section>
-      <section className="rounded-xl border border-border bg-surface p-5">
-        <h2 className="font-semibold">Record cash or transfer payment</h2>
-        <form onSubmit={recordPayment} className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-medium">Student assessment<select className={inputClass} required value={paymentAssessment} onChange={(event) => setPaymentAssessment(event.target.value)}><option value="">Choose assessment</option>{assessments.data?.items.map((item) => <option key={item._id} value={item._id}>{item.student?.firstName} {item.student?.lastName} · {item.sessionName} {item.termName} · balance ₦{((item.balanceKobo ?? item.totalKobo ?? 0) / 100).toFixed(2)}</option>)}</select></label>
-          <label className="grid gap-1 text-sm font-medium">Amount (₦)<input className={inputClass} required value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} inputMode="decimal" /></label>
-          <label className="grid gap-1 text-sm font-medium">Method<select className={inputClass} value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}><option value="cash">Cash</option><option value="transfer">Bank transfer</option></select></label>
-          <label className="grid gap-1 text-sm font-medium">Reference<input className={inputClass} value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} /></label>
-          <label className="grid gap-1 text-sm font-medium sm:col-span-2">Notes<input className={inputClass} value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} /></label>
-          {paymentError && <p role="alert" className="text-sm text-red-700 dark:text-red-300 sm:col-span-2">{paymentError}</p>}
-          <button className={buttonClass} disabled={paymentBusy}>{paymentBusy ? "Saving…" : "Record payment"}</button>
-        </form>
-      </section>
+      {manualPayment && <ManualPaymentDialog close={() => setManualPayment(false)} saved={() => { setManualPayment(false); assessments.reload(); }} />}
     </div>
   );
 }

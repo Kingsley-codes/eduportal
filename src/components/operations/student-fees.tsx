@@ -1,12 +1,12 @@
 "use client";
 
 import { ResponsiveTable, TableCell } from "./responsive-table";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Dialog from "@/components/dialog";
 import { PersonName, RecordRow } from "./record-table";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import { naira, parseKobo } from "@/lib/money";
-import { Feedback, Heading, Select, useResource } from "./shared";
+import { Feedback, Heading, Pagination, Select, useResource, type Page } from "./shared";
 
 export type FeeStudent = {
   _id: string;
@@ -19,9 +19,13 @@ export type FeeStudent = {
 export type Assessment = {
   _id: string;
   studentId: string;
+  sessionId: string;
+  termId: string;
   sessionName: string;
   termName: string;
   className: string;
+  classLevelName?: string;
+  classDetailName?: string;
   items: { name: string; description?: string; amountKobo: number }[];
   totalKobo?: number;
   paidKobo?: number;
@@ -58,6 +62,7 @@ export function AssessmentTable({
             <th role="columnheader" scope="col">Session and term</th>
             <th role="columnheader" scope="col">Class</th>
             <th role="columnheader" scope="col">Assessed fees</th>
+            {(showStudent || allowPayment) && <th role="columnheader" scope="col">Paid / total</th>}
             <th role="columnheader" scope="col">Actions</th>
           </tr>
         </thead>
@@ -96,15 +101,30 @@ export function AssessmentTable({
               )}
               {showStudent && (
                 <TableCell label="Session and term">
-                  {item.sessionName} · {item.termName}
+                  <span className="block font-medium">{item.termName}</span>
+                  <span className="block text-xs text-muted">{item.sessionName}</span>
                 </TableCell>
               )}
-              <TableCell label="Class">{item.className}</TableCell>
+              {!showStudent && (
+                <TableCell label="Session and term">
+                  <span className="block font-medium">{item.termName}</span>
+                  <span className="block text-xs text-muted">{item.sessionName}</span>
+                </TableCell>
+              )}
+              <TableCell label="Class">
+                <span className="block font-medium">{item.classLevelName ?? item.className}</span>
+                {item.classDetailName && <span className="block text-xs text-muted">{item.classDetailName}</span>}
+              </TableCell>
               <TableCell label="Assessed fees">
                 {item.totalKobo === undefined
                   ? "Fee structure unavailable"
                   : naira(item.totalKobo)}
               </TableCell>
+              {(showStudent || allowPayment) && (
+                <TableCell label="Paid / total">
+                  {item.totalKobo === undefined ? "—" : `${naira(item.paidKobo ?? 0)} / ${naira(item.totalKobo)}`}
+                </TableCell>
+              )}
             </RecordRow>
           ))}
         </tbody>
@@ -191,7 +211,7 @@ function FinanceAdjustment({ payments }: { payments: NonNullable<Assessment["pay
   }
   return <div className="grid gap-2 border-t border-border pt-3 sm:grid-cols-2">
     <h3 className="font-semibold sm:col-span-2">Record a refund</h3>
-    <label className="grid gap-1 text-sm">Original payment<select className={inputClass} value={entryId} onChange={(event) => setEntryId(event.target.value)}>{payments.map((item) => <option key={item._id} value={item._id}>{item.kind} · {naira(item.amountKobo)} · {new Date(item.createdAt).toLocaleDateString()}</option>)}</select></label>
+    <label className="grid gap-1 text-sm">Original payment amount<select className={inputClass} value={entryId} onChange={(event) => setEntryId(event.target.value)}>{payments.map((item) => <option key={item._id} value={item._id}>{naira(item.amountKobo)}</option>)}</select></label>
     <label className="grid gap-1 text-sm">Amount (₦)<input className={inputClass} inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
     <label className="grid gap-1 text-sm sm:col-span-2">Reason<input className={inputClass} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
     {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300 sm:col-span-2">{error}</p>}
@@ -224,11 +244,26 @@ function PayFee({ assessment }: { assessment: Assessment }) {
 }
 
 export function StudentFees({ category }: { category: "student" | "parent" }) {
-  const resource = useResource<{ items: Assessment[]; students: FeeStudent[] }>(
-    `/api/${category}/fees`,
-  );
-  const [choice, setChoice] = useState("");
-  const studentId = choice || resource.data?.students[0]?._id;
+  const [sessionId, setSessionId] = useState("");
+  const [termId, setTermId] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [defaultFiltersSet, setDefaultFiltersSet] = useState(false);
+  const feeQuery = new URLSearchParams({ page: String(page), pageSize: String(pageSize), ...(defaultFiltersSet ? { sessionId, termId } : {}) });
+  const resource = useResource<Page<Assessment> & {
+    items: Assessment[];
+    students: FeeStudent[];
+    sessions?: { _id: string; name: string; terms: { _id: string; name: string }[] }[];
+    activeSessionId?: string;
+    activeTermId?: string;
+  }>(category === "parent" ? `/api/parent/fees?${feeQuery}` : "/api/student/fees");
+  useEffect(() => {
+    if (category === "parent" && resource.data && !defaultFiltersSet) {
+      setDefaultFiltersSet(true);
+      setSessionId(resource.data.activeSessionId ?? "");
+      setTermId(resource.data.activeTermId ?? "");
+    }
+  }, [category, resource.data, defaultFiltersSet]);
   return (
     <div className="space-y-5">
       <Heading title="Term fees">
@@ -241,27 +276,20 @@ export function StudentFees({ category }: { category: "student" | "parent" }) {
       />
       {resource.data && (
         <section className="overflow-hidden rounded-xl border border-border bg-surface">
-          {category === "parent" && resource.data.students.length > 0 && (
-            <div className="max-w-sm p-4">
-              <Select
-                label="Child"
-                value={studentId ?? ""}
-                onChange={setChoice}
-              >
-                {resource.data.students.map((item) => (
-                  <option key={item._id} value={item._id}>
-                    {item.firstName} {item.lastName}
-                  </option>
-                ))}
+          {category === "parent" && resource.data.sessions && (
+            <div className="flex flex-wrap gap-3 p-4">
+              <Select label="Session" value={sessionId} onChange={(value) => { setSessionId(value); setTermId(""); setPage(1); }}>
+                <option value="">All sessions</option>
+                {resource.data.sessions.map((item) => <option key={item._id} value={item._id}>{item.name}</option>)}
+              </Select>
+              <Select label="Term" value={termId} onChange={(value) => { setTermId(value); setPage(1); }}>
+                <option value="">All terms</option>
+                {resource.data.sessions.find((item) => item._id === sessionId)?.terms.map((item) => <option key={item._id} value={item._id}>{item.name}</option>)}
               </Select>
             </div>
           )}
-          <AssessmentTable
-            items={resource.data.items.filter(
-              (item) => item.studentId === studentId,
-            )}
-            allowPayment={category === "parent"}
-          />
+          <AssessmentTable items={resource.data.items} showStudent={category === "parent"} allowPayment={category === "parent"} />
+          {category === "parent" && <Pagination data={resource.data} update={setPage} pageSize={pageSize} changePageSize={(value) => { setPageSize(value); setPage(1); }} />}
         </section>
       )}
     </div>

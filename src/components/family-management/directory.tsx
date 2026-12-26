@@ -65,6 +65,7 @@ export default function FamilyDirectory({
     ) ?? [];
   const [pending, setPending] = useState(false);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [data, setData] = useState<Directory>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -83,6 +84,7 @@ export default function FamilyDirectory({
       q: search,
       status,
       page: String(page),
+      pageSize: String(pageSize),
       pending: String(pending),
       ...(levelId && { levelId }),
       ...(armId && { armId }),
@@ -101,6 +103,7 @@ export default function FamilyDirectory({
   }, [
     category,
     page,
+    pageSize,
     pending,
     permitted,
     search,
@@ -419,6 +422,11 @@ export default function FamilyDirectory({
               <p className="text-sm text-muted">
                 {data.total} {data.total === 1 ? category : title.toLowerCase()}
               </p>
+              <label className="flex items-center gap-2 text-sm">Rows per page
+                <select className={inputClass} value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); reload(); }}>
+                  {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+                </select>
+              </label>
               {(page > 1 || data.total > data.pageSize) && (
                 <div className="flex items-center gap-2">
                   <button

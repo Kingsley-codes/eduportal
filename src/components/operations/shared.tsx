@@ -359,13 +359,30 @@ export function SessionFields({
 export function Pagination({
   data,
   update,
+  pageSize,
+  changePageSize,
 }: {
   data: Page<unknown>;
   update: (page: number) => void;
+  pageSize?: number;
+  changePageSize?: (pageSize: number) => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-3 text-sm">
-      <p className="text-muted">{data.total} records</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-muted">{data.total} records</p>
+        {changePageSize && (
+          <Select
+            label="Rows per page"
+            value={String(pageSize ?? data.pageSize)}
+            onChange={(value) => changePageSize(Number(value))}
+          >
+            {[10, 20, 50, 100].map((size) => (
+              <option key={size} value={size}>{size} per page</option>
+            ))}
+          </Select>
+        )}
+      </div>
       {(data.page > 1 || data.total > data.pageSize) && (
         <div className="flex items-center gap-2">
           <button

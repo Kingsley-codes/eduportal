@@ -14,6 +14,7 @@ import {
   KeyRound,
   BriefcaseBusiness,
   FolderKanban,
+  ArrowLeftRight,
 } from "lucide-react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import Workspace from "@/components/workspace";
@@ -62,9 +63,15 @@ const links: SidebarLink[] = [
     requiredRoles: ["superadmin", "records"],
   },
   {
-    href: "/admin/fees",
-    label: "School fees",
+    href: "/admin/fees/assessments",
+    label: "Student fee assessments",
     icon: Receipt,
+    requiredRoles: ["superadmin", "finance"],
+  },
+  {
+    href: "/admin/transactions",
+    label: "Transactions",
+    icon: ArrowLeftRight,
     requiredRoles: ["superadmin", "finance"],
   },
   {
@@ -90,13 +97,13 @@ const areas: SidebarArea[] = [
     href: "/admin/academics",
     label: "Operations",
     icon: BriefcaseBusiness,
-    links: links.slice(4, 10),
+    links: links.slice(4, 11),
   },
   {
     href: "/admin/recovery",
     label: "Account",
     icon: FolderKanban,
-    links: links.slice(10),
+    links: links.slice(11),
   },
 ];
 
