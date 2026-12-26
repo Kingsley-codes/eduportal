@@ -18,6 +18,7 @@ type Assignment = {
   subject?: string;
   maxUnits: number;
   instructions: string;
+  imageCount: number;
   deadline: string;
   accepting: boolean;
   submittedAt: string | null;
@@ -34,6 +35,22 @@ function Work({ item, reload }: { item: Assignment; reload: () => void }) {
         Due {item.deadline} · {item.maxUnits / 100} marks
       </p>
       <p className="whitespace-pre-wrap text-sm">{item.instructions}</p>
+      {item.imageCount > 0 && (
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <span className="text-muted">Assignment context:</span>
+          {Array.from({ length: item.imageCount }, (_, index) => (
+            <a
+              className="text-primary underline"
+              href={`/api/student/coursework/${item.bookId}/components/${item.componentId}/photos/${index}`}
+              target="_blank"
+              rel="noreferrer"
+              key={index}
+            >
+              Image {index + 1}
+            </a>
+          ))}
+        </div>
+      )}
       {item.submittedAt ? (
         <p className="text-sm font-medium text-primary">Submitted</p>
       ) : item.accepting ? (
@@ -42,6 +59,13 @@ function Work({ item, reload }: { item: Assignment; reload: () => void }) {
           onSubmit={(event) => {
             event.preventDefault();
             const body = new FormData(event.currentTarget);
+            const files = body.getAll("photos").filter((value) => value instanceof File && value.size > 0);
+            if (files.length > 5) {
+              void action.run(async () => {
+                throw new Error("Choose no more than five images.");
+              });
+              return;
+            }
             void action.run(async () => {
               await api(
                 `/api/student/coursework/${item.bookId}/components/${item.componentId}/submission`,
@@ -51,13 +75,22 @@ function Work({ item, reload }: { item: Assignment; reload: () => void }) {
             });
           }}
         >
+          <label className="grid gap-2 text-sm font-medium">
+            Your written response
+            <textarea
+              name="response"
+              maxLength={10000}
+              rows={5}
+              className="min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary"
+              placeholder="Write your answer or describe the work you are submitting."
+            />
+          </label>
           <Field
-            label="Work images (up to five JPG or PNG files)"
+            label="Work images (up to five JPG or PNG files, optional)"
             type="file"
             name="photos"
             accept="image/jpeg,image/png"
             multiple
-            required
           />
           <Feedback error={action.error} />
           <button className={buttonClass} disabled={action.busy}>

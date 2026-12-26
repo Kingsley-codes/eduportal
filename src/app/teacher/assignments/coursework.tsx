@@ -24,6 +24,7 @@ type Component = {
     instructions: string;
     deadline: string;
     status: "draft" | "published";
+    photos?: unknown[];
   };
 };
 type Book = {
@@ -213,13 +214,11 @@ function AssignmentForm({
           event.currentTarget,
           (event.nativeEvent as SubmitEvent).submitter,
         );
+        const photos = form.getAll("photos").filter((value) => value instanceof File && value.size > 0);
         void action.run(async () => {
-          await send(`${path}/assignment`, "PATCH", {
-            instructions: form.get("instructions"),
-            deadline: form.get("deadline"),
-            status: form.get("status"),
-            version,
-          });
+          if (photos.length > 3) throw new Error("Choose no more than three images.");
+          form.set("version", String(version));
+          await api(`${path}/assignment`, { method: "PATCH", body: form });
           dirty(false);
           saved();
         });
@@ -255,6 +254,29 @@ function AssignmentForm({
           required
         />
       </div>
+      <Field
+        label="Context images (up to three JPG or PNG files)"
+        type="file"
+        name="photos"
+        accept="image/jpeg,image/png"
+        multiple
+      />
+      {item.task?.photos?.length ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <span className="text-muted">Current context images:</span>
+          {item.task.photos.map((_, index) => (
+            <a
+              className="text-primary underline"
+              href={`${path}/assignment/photos/${index}`}
+              target="_blank"
+              rel="noreferrer"
+              key={index}
+            >
+              Image {index + 1}
+            </a>
+          ))}
+        </div>
+      ) : null}
       <Feedback error={action.error} />
       <div className="flex flex-wrap gap-2">
         {item.task?.status !== "published" && (
@@ -573,7 +595,7 @@ function ScoreForm({
     { _id: string; action: string; timestamp: string; reason?: string }[]
   >(item.publishedBefore ? `${path}/publication` : null);
   const submissions = useResource<
-    { enrollmentId: string; submittedAt: string; imageCount: number }[]
+    { enrollmentId: string; submittedAt: string; imageCount: number; response?: string }[]
   >(
     item.kind === "assignment" && item.task?.status === "published"
       ? `${path}/submissions`
@@ -716,9 +738,11 @@ function ScoreForm({
                     {item.task && (
                       <td>
                         {submission
-                          ? Array.from(
-                              { length: submission.imageCount },
-                              (_, index) => (
+                          ? <>
+                            {submission.response && (
+                              <p className="mb-2 max-w-sm whitespace-pre-wrap text-sm">{submission.response}</p>
+                            )}
+                            {Array.from({ length: submission.imageCount }, (_, index) => (
                                 <a
                                   className="mr-3 text-primary underline"
                                   key={index}
@@ -728,8 +752,8 @@ function ScoreForm({
                                 >
                                   Image {index + 1}
                                 </a>
-                              ),
-                            )
+                              ))}
+                          </>
                           : "Pending"}
                       </td>
                     )}
