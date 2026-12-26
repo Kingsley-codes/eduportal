@@ -14,6 +14,7 @@ import {
 } from "@/components/operations/shared";
 import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import { usePortal } from "@/components/portal-context";
+import { ChatMessage, ImagePicker } from "@/components/operations/chat-ui";
 import type { RosterStudent } from "../teaching";
 
 type Contact = {
@@ -121,7 +122,11 @@ type Note = {
   teacherName: string;
   body: string;
   createdAt: string;
-  replies?: { _id: string; teacherId: string; teacherName: string; body: string; createdAt: string }[];
+  imageData?: string | null;
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  canEdit?: boolean;
+  replies?: { _id: string; teacherId: string; teacherName: string; body: string; imageData?: string | null; createdAt: string; editedAt?: string | null; deletedAt?: string | null; canEdit?: boolean }[];
 };
 
 function StudentProfile({
@@ -191,6 +196,8 @@ export function TeacherNotes({
   const action = useAction();
   const [student, setStudent] = useState("");
   const [profile, setProfile] = useState("");
+  const [imageData, setImageData] = useState<string>();
+  const [replyImages, setReplyImages] = useState<Record<string, string>>({});
   useEffect(() => {
     const origin = process.env.NEXT_PUBLIC_BACKEND_URL || (window.location.port === "3000" ? `${window.location.protocol}//${window.location.hostname}:4000` : window.location.origin);
     const url = new URL("/ws", origin); url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -208,9 +215,10 @@ export function TeacherNotes({
             const form = event.currentTarget;
             const body = new FormData(form).get("body");
             void action.run(async () => {
-              await send(`${base}/notes`, "POST", { studentId: student, body });
+              await send(`${base}/notes`, "POST", { studentId: student, body, ...(imageData ? { imageData } : {}) });
               form.reset();
               setStudent("");
+              setImageData(undefined);
               resource.reload();
             });
           }}
@@ -235,10 +243,10 @@ export function TeacherNotes({
               className={inputClass}
               name="body"
               rows={3}
-              required
               maxLength={2000}
             />
           </label>
+          <ImagePicker value={imageData} onChange={setImageData} />
           <Feedback error={action.error} />
           <button className={buttonClass} disabled={action.busy}>
             Send note
@@ -262,16 +270,15 @@ export function TeacherNotes({
                   ?.name ?? "Student"}{" "}
                 · {item.subjectName}
               </summary>
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm">
-                {item.body}
-              </p>
+              <div className="mt-2"><ChatMessage body={item.body} imageData={item.imageData} createdAt={item.createdAt} editedAt={item.editedAt} deletedAt={item.deletedAt} own={item.canEdit ?? false} canEdit={item.canEdit} onSave={async (content) => { await send(`${base}/notes/${item._id}`, "PATCH", content); reload(); }} onDelete={async () => { await send(`${base}/notes/${item._id}`, "DELETE", {}); reload(); }} /></div>
               <ul className="mt-3 space-y-2 border-l-2 border-border pl-3">
-                {item.replies?.map((reply) => <li key={reply._id} className={`rounded-lg p-2 text-sm ${reply.teacherId ? "bg-tint" : ""}`}><p className="text-xs text-muted">{reply.teacherName} · {new Date(reply.createdAt).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap">{reply.body}</p></li>)}
+                {item.replies?.map((reply) => <li key={reply._id} className={`rounded-lg p-2 text-sm ${reply.teacherId === "__self__" ? "bg-tint" : ""}`}><p className="text-xs text-muted">{reply.teacherName}</p><ChatMessage body={reply.body} imageData={reply.imageData} createdAt={reply.createdAt} editedAt={reply.editedAt} deletedAt={reply.deletedAt} own={reply.canEdit ?? false} canEdit={reply.canEdit} onSave={async (content) => { await send(`${base}/notes/${item._id}/replies/${reply._id}`, "PATCH", content); reload(); }} onDelete={async () => { await send(`${base}/notes/${item._id}/replies/${reply._id}`, "DELETE", {}); reload(); }} /></li>)}
               </ul>
               <form className="mt-3 flex items-end gap-2" onSubmit={(event) => {
                 event.preventDefault(); const form = event.currentTarget; const body = new FormData(form).get("body");
-                void action.run(async () => { await send(`${base}/notes/${item._id}/replies`, "POST", { body }); form.reset(); resource.reload(); });
-              }}><label className="grid flex-1 gap-1 text-xs font-medium">Reply in teacher chat<textarea className={inputClass} name="body" rows={2} required maxLength={2000} /></label><button className={secondaryClass} disabled={action.busy}>Send</button></form>
+                const attachment = replyImages[item._id];
+                void action.run(async () => { await send(`${base}/notes/${item._id}/replies`, "POST", { body, ...(attachment ? { imageData: attachment } : {}) }); setReplyImages((current) => { const next = { ...current }; delete next[item._id]; return next; }); form.reset(); reload(); });
+              }}><label className="grid flex-1 gap-1 text-xs font-medium">Reply in teacher chat<textarea className={inputClass} name="body" rows={2} maxLength={2000} /></label><div className="flex flex-col gap-2"><ImagePicker value={replyImages[item._id]} onChange={(value) => setReplyImages((current) => { const next = { ...current }; if (value) next[item._id] = value; else delete next[item._id]; return next; })} /><button className={secondaryClass} disabled={action.busy}>Send</button></div></form>
             </details>
             <p className="my-2 text-xs text-muted">
               {item.teacherName} ·{" "}

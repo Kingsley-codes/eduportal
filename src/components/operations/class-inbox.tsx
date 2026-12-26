@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePortal } from "@/components/portal-context";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
+import { ChatMessage, ImagePicker } from "./chat-ui";
 import { Feedback, panel, send, useAction, useResource } from "./shared";
 
 export type Notice = {
@@ -12,6 +13,7 @@ export type Notice = {
   body: string;
   audience?: string;
   createdAt: string;
+  isRead?: boolean;
 };
 
 export function Notices({ path, refresh }: { path: string; refresh?: number }) {
@@ -64,16 +66,19 @@ function NoticeFeed({ path }: { path: string }) {
       {resource.data && (
         <ul className="divide-y divide-border">
           {resource.data.map((item) => (
-            <li key={item._id} className="py-3">
-              <h3 className="font-semibold">{item.title}</h3>
-              <p className="text-xs text-muted">
-                {item.className} ·{" "}
-                {new Date(item.createdAt).toLocaleDateString()}
-                {item.audience ? ` · ${item.audience}` : ""}
-              </p>
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm">
-                {item.body}
-              </p>
+            <li key={item._id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{item.title}</h3>{(category === "parent" || category === "student") && <span className={`rounded-full px-2 py-0.5 text-xs ${item.isRead ? "bg-tint text-muted" : "bg-primary/10 text-primary"}`}>{item.isRead ? "Read" : "Unread"}</span>}</div>
+                <p className="text-xs text-muted">
+                  {item.className} · {new Date(item.createdAt).toLocaleDateString()}
+                  {item.audience ? ` · ${item.audience}` : ""}
+                </p>
+                <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.body}</p>
+              </div>
+              {(category === "parent" || category === "student") && <div className="flex gap-2">
+                {!item.isRead && <button type="button" className={secondaryClass} onClick={() => void api(`/${category}/notices/${item._id}/read`, { method: "POST", body: "{}" }).then(resource.reload)}>Mark read</button>}
+                <button type="button" className={secondaryClass} onClick={() => void api(`/${category}/notices/${item._id}`, { method: "DELETE", body: "{}" }).then(resource.reload)}>Delete</button>
+              </div>}
             </li>
           ))}
           {!resource.data.length && (
@@ -96,10 +101,11 @@ export function Conversation({
 }) {
   const { category } = usePortal();
   const resource = useResource<
-    { _id: string; sender: string; body: string; createdAt: string }[]
+    { _id: string; sender: string; body: string; imageData?: string | null; createdAt: string; editedAt?: string | null; deletedAt?: string | null; canEdit?: boolean }[]
   >(path, true);
   const reload = resource.reload;
   const action = useAction();
+  const [imageData, setImageData] = useState<string>();
   useEffect(() => {
     const origin = process.env.NEXT_PUBLIC_BACKEND_URL || (window.location.port === "3000" ? `${window.location.protocol}//${window.location.hostname}:4000` : window.location.origin);
     const url = new URL("/ws", origin);
@@ -127,12 +133,8 @@ export function Conversation({
               key={item._id}
               className={`max-w-[85%] rounded-2xl px-3 py-2 ${item.sender === side ? "ml-auto rounded-br-sm bg-primary text-background" : "mr-auto rounded-bl-sm border border-border bg-surface"}`}
             >
-              <p className={`text-[11px] ${item.sender === side ? "text-background/70" : "text-muted"}`}>
-                {item.sender === side ? "You" : name} · {new Date(item.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-              </p>
-              <p className="mt-1 whitespace-pre-wrap break-words text-sm">
-                {item.body}
-              </p>
+              <p className={`mb-1 text-[11px] ${item.sender === side ? "text-background/70" : "text-muted"}`}>{item.sender === side ? "You" : name}</p>
+              <ChatMessage body={item.body} imageData={item.imageData} createdAt={item.createdAt} editedAt={item.editedAt} deletedAt={item.deletedAt} own={item.sender === side} canEdit={item.canEdit} onSave={async (content) => { await api(`${path}/${item._id}`, { method: "PATCH", body: JSON.stringify(content) }); reload(); }} onDelete={async () => { await api(`${path}/${item._id}`, { method: "DELETE", body: "{}" }); reload(); }} />
             </li>
           ))}
           {!resource.data.length && (
@@ -151,8 +153,9 @@ export function Conversation({
             const form = event.currentTarget;
             const body = new FormData(form).get("body");
             void action.run(async () => {
-              await send(path, "POST", { body });
+              await send(path, "POST", { body, ...(imageData ? { imageData } : {}) });
               form.reset();
+              setImageData(undefined);
             });
           }}
         >
@@ -162,13 +165,10 @@ export function Conversation({
               className={inputClass}
               name="body"
               rows={2}
-              required
               maxLength={2000}
             />
           </label>
-          <button className={buttonClass} disabled={action.busy}>
-            Send
-          </button>
+          <div className="flex flex-col items-end gap-2"><ImagePicker value={imageData} onChange={setImageData} /><button className={buttonClass} disabled={action.busy}>Send</button></div>
         </form>
       )}
       {action.error && <p role="alert" className="px-4 pb-3 text-sm text-red-700">{action.error}</p>}
