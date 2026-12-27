@@ -20,9 +20,9 @@ export function ImagePicker({ value, onChange }: { value?: string; onChange: (va
     reader.readAsDataURL(file);
     event.target.value = "";
   }
-  return <div className="flex flex-wrap items-center gap-2">
-    <label className={`${secondaryClass} inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 px-3 py-1 text-xs`}><ImagePlus size={16} aria-hidden="true" />{value ? "Change image" : "Attach image"}<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} /></label>
-    {value && <><span className="text-xs text-muted">Image attached</span><button type="button" className="text-xs underline" onClick={() => onChange(undefined)}>Remove image</button></>}
+  return <div className="flex h-11 shrink-0 items-center gap-1">
+    <label title={value ? "Change attached image" : "Attach image"} aria-label={value ? "Change attached image" : "Attach image"} className={`${secondaryClass} size-11 cursor-pointer rounded-xl p-0`}><ImagePlus size={19} aria-hidden="true" /><input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} /></label>
+    {value && <button type="button" title="Remove attached image" aria-label="Remove attached image" className="inline-flex size-8 items-center justify-center rounded-lg text-muted hover:bg-tint hover:text-foreground" onClick={() => onChange(undefined)}>×</button>}
   </div>;
 }
 

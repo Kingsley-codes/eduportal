@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useResource } from "./shared";
+import { isRecentLinkRequest } from "@/lib/family-links";
 
 type Child = { _id: string; firstName: string; lastName: string; StudentID?: string; studentID?: string };
-type Family = { requests?: { status: "pending" | "approved" | "rejected"; child?: Child | null }[] };
+type Family = { requests?: { status: "pending" | "approved" | "rejected"; requestedAt?: string; reviewedAt?: string; child?: Child | null }[] };
 
 export default function ParentLinkStatus() {
   const family = useResource<Family>("/api/parent/children", true);
-  const requests = family.data?.requests?.filter(({ status }) => status === "pending" || status === "rejected") ?? [];
+  const requests = family.data?.requests?.filter(isRecentLinkRequest) ?? [];
   if (!requests.length) return null;
   return <section className="my-6 rounded-xl border border-border bg-surface p-5">
     <h2 className="font-semibold">Student link requests</h2>

@@ -229,7 +229,7 @@ export default function FamilyDirectory({
             className={`${inputClass} w-auto! max-w-full`}
           >
             <option value="">All statuses</option>
-            {["active", "pending", "suspended", "expelled"].map((value) => (
+            {["active", "pending", "suspended", "expelled", ...(!parents ? ["graduated", "transferred"] : [])].map((value) => (
               <option key={value} value={value}>
                 {value[0].toUpperCase() + value.slice(1)}
               </option>
@@ -379,12 +379,9 @@ export default function FamilyDirectory({
                         actions={statusActions
                           .filter(
                             (action) =>
-                              isStatusActionAvailable(
-                                person.status,
-                                action.status,
-                              ) ||
-                              (action.status === "active" &&
-                                person.canActivate),
+                              (!parents || !["graduated", "transferred"].includes(action.status)) &&
+                              (isStatusActionAvailable(person.status, action.status) ||
+                                (action.status === "active" && person.canActivate)),
                           )
                           .map((action) => ({
                             label: action.label,

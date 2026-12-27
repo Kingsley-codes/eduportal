@@ -99,8 +99,10 @@ export default function FamilyDetails({
   const account = detail?.account ?? person;
   function canChangeStatus(target: StaffStatusAction["status"]) {
     return (
-      isStatusActionAvailable(account.status, target) ||
+      (category === "student" || !["graduated", "transferred"].includes(target)) &&
+      (isStatusActionAvailable(account.status, target) ||
       (target === "active" && account.canActivate === true)
+      )
     );
   }
   return (

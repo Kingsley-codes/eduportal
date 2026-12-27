@@ -91,7 +91,7 @@ function CatalogForm({
           active,
           ...(item ? { version: item.__v } : {}),
           ...(kind === "levels"
-            ? { usesDepartments: form.get("usesDepartments") === "on" }
+            ? { usesDepartments: form.get("usesDepartments") === "on", rank: Number(form.get("rank")) }
             : {}),
           ...(kind === "classes"
             ? {
@@ -180,16 +180,28 @@ function CatalogForm({
           />
         )}
         {kind === "levels" && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="usesDepartments"
-              defaultChecked={Boolean(
-                item && "usesDepartments" in item && item.usesDepartments,
-              )}
-            />{" "}
-            Uses departments
-          </label>
+          <>
+            <Field
+              label="Class level order (1 = lowest)"
+              name="rank"
+              type="number"
+              min={1}
+              step={1}
+              required
+              defaultValue={item && "rank" in item ? item.rank : undefined}
+              hint="Give each level a unique order. Higher numbers represent higher classes."
+            />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="usesDepartments"
+                defaultChecked={Boolean(
+                  item && "usesDepartments" in item && item.usesDepartments,
+                )}
+              />{" "}
+              Uses departments
+            </label>
+          </>
         )}
         {kind === "departments" && (
           <fieldset className="space-y-2 rounded-lg border border-border p-3">

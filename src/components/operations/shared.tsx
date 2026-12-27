@@ -5,7 +5,7 @@ import { api, inputClass, secondaryClass } from "@/lib/api";
 export { Field } from "@/components/form-field";
 
 export type Named = { _id: string; name: string; active: boolean; __v: number };
-export type Level = Named & { usesDepartments: boolean };
+export type Level = Named & { usesDepartments: boolean; rank?: number };
 export type Arm = Named & { levelId: string; departmentId?: string | null };
 export type Department = Named & { levelIds: string[] };
 export type Subject = Named & { code: string };

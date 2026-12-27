@@ -13,7 +13,7 @@ import {
 } from "@/components/operations/shared";
 
 type Status = {
-  status: "pending" | "active" | "suspended" | "expelled";
+  status: "pending" | "active" | "suspended" | "expelled" | "graduated" | "transferred";
   submittedAt: string;
   admissionNumber?: string;
 };

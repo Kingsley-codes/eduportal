@@ -572,7 +572,7 @@ function FeeDetails({
             ) : (
               <p className="text-sm">
                 {decision === "submit"
-                  ? "Send this draft to the Super Admin for review."
+              ? "Send this draft for finance review."
                   : "Publish the fee structure for the selected term and class scope."}
               </p>
             )}

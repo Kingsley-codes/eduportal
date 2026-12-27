@@ -12,7 +12,17 @@ export const statusActions = [
     label: "Suspend",
     status: "suspended",
     effect:
-      "The staff member will be signed out and lose access until reactivated.",
+      "The staff member will be signed out. They can sign in again with read-only access until reactivated.",
+  },
+  {
+    label: "Graduate",
+    status: "graduated",
+    effect: "Only students in one of the two highest ordered class levels can graduate. The student keeps read-only access to school history and is removed from current class placement.",
+  },
+  {
+    label: "Transfer",
+    status: "transferred",
+    effect: "The student will keep read-only access to school histories and will be removed from current class placement.",
   },
   {
     label: "Expel",
@@ -48,9 +58,10 @@ export function isStatusActionAvailable(
   current: string,
   target: StaffStatusAction["status"],
 ) {
+  if (["expelled", "graduated", "transferred"].includes(current)) return false;
+  if (["graduated", "transferred"].includes(target) && !["active", "suspended"].includes(current)) return false;
   return (
     current !== target &&
-    current !== "expelled" &&
     (current !== "pending" || target === "expelled")
   );
 }

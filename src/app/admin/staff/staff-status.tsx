@@ -5,6 +5,8 @@ const statusColors: Record<string, string> = {
   suspended:
     "bg-orange-50 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
   expelled: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200",
+  graduated: "bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+  transferred: "bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
 };
 
 export default function StaffStatus({ status }: { status: string }) {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
+import { isRecentLinkRequest } from "@/lib/family-links";
 
 type Child = {
   _id: string;
@@ -14,7 +15,7 @@ type Child = {
   status?: string;
 };
 type Search = { name: string; admissionNumber: string };
-type Family = { children: Child[]; pendingCount: number; requests?: { status: "pending" | "approved" | "rejected"; child?: Child | null }[] };
+type Family = { children: Child[]; pendingCount: number; requests?: { status: "pending" | "approved" | "rejected"; requestedAt?: string; reviewedAt?: string; child?: Child | null }[] };
 
 export default function ChildrenPage() {
   const [family, setFamily] = useState<Family>();
@@ -142,7 +143,7 @@ export default function ChildrenPage() {
                 ))}
               </ul>
             )}
-            {family.requests?.some((request) => request.status === "pending" || request.status === "rejected") && <div className="mt-4"><h3 className="text-sm font-semibold">Pending and rejected requests</h3><ul className="mt-2 divide-y divide-border">{family.requests.filter((request) => request.status === "pending" || request.status === "rejected").map((request, index) => <li key={`${request.child?._id ?? index}/${index}`} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><span><span className="font-medium">{request.child ? `${request.child.firstName} ${request.child.lastName}` : "Student details unavailable"}</span>{request.child && <span className="ml-2 text-muted">ID: {request.child.StudentID ?? request.child.studentID ?? "—"}</span>}</span><span className={`rounded-full px-2 py-1 text-xs ${request.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200" : "bg-primary/10 text-primary"}`}>{request.status === "pending" ? "Pending review" : "Rejected"}</span></li>)}</ul></div>}
+            {family.requests?.some(isRecentLinkRequest) && <div className="mt-4"><h3 className="text-sm font-semibold">Pending and rejected requests</h3><ul className="mt-2 divide-y divide-border">{family.requests.filter(isRecentLinkRequest).map((request, index) => <li key={`${request.child?._id ?? index}/${index}`} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><span><span className="font-medium">{request.child ? `${request.child.firstName} ${request.child.lastName}` : "Student details unavailable"}</span>{request.child && <span className="ml-2 text-muted">ID: {request.child.StudentID ?? request.child.studentID ?? "—"}</span>}</span><span className={`rounded-full px-2 py-1 text-xs ${request.status === "rejected" ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200" : "bg-primary/10 text-primary"}`}>{request.status === "pending" ? "Pending review" : "Rejected"}</span></li>)}</ul></div>}
           </>
         )}
       </section>

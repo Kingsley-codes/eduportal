@@ -18,6 +18,7 @@ export type Notice = {
 };
 
 type ConversationContact = { studentId: string; student: string; name: string; parentId?: string };
+const contactColors = ["bg-emerald-600 text-white", "bg-sky-600 text-white", "bg-amber-500 text-slate-950", "bg-fuchsia-600 text-white", "bg-teal-600 text-white"];
 
 export function ConversationInbox({ side, contactsPath, basePath }: { side: "teacher" | "parent"; contactsPath: string; basePath: string }) {
   const contacts = useResource<ConversationContact[]>(contactsPath, true);
@@ -33,7 +34,7 @@ export function ConversationInbox({ side, contactsPath, basePath }: { side: "tea
         <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-muted">{side === "parent" ? "Linked children" : "Parents · class students"}</h2>
         {contacts.error && <p role="alert" className="p-2 text-sm text-red-700">{contacts.error}</p>}
         {contacts.loading && <p role="status" className="p-2 text-sm text-muted">Loading conversations…</p>}
-        <ul className="space-y-1">{items.map((item) => { const key = keyOf(item); const active = key === keyOf(selected ?? item); return <li key={key}><button type="button" aria-current={active ? "page" : undefined} onClick={() => setSelectedKey(key)} className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-3 text-left ${active ? "bg-primary/10 text-primary" : "hover:bg-tint"}`}><span className="grid size-9 shrink-0 place-items-center rounded-full bg-tint"><MessageSquareText size={17} /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{side === "parent" ? item.student : item.name}</span><span className="block truncate text-xs text-muted">{side === "parent" ? "Class teacher" : item.student}</span></span></button></li>; })}</ul>
+        <ul className="space-y-2">{items.map((item, index) => { const key = keyOf(item); const active = key === keyOf(selected ?? item); return <li key={key}><button type="button" aria-current={active ? "page" : undefined} onClick={() => setSelectedKey(key)} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border px-3 text-left shadow-sm transition-colors ${active ? "border-primary bg-primary text-background shadow-md" : "border-border bg-surface hover:border-primary/50 hover:bg-tint"}`}><span className={`grid size-10 shrink-0 place-items-center rounded-full ${contactColors[index % contactColors.length]}`}><MessageSquareText size={18} /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{side === "parent" ? item.student : item.name}</span><span className={`block truncate text-xs ${active ? "text-background/75" : "text-muted"}`}>{side === "parent" ? "Class teacher" : item.student}</span></span></button></li>; })}</ul>
         {!contacts.loading && !items.length && <p className="p-2 text-sm text-muted">No linked conversations are available.</p>}
       </aside>
       <div className="min-w-0 p-3 sm:p-4">{selected ? <Conversation key={keyOf(selected)} path={side === "parent" ? `${basePath}/${selected.studentId}` : `${basePath}/${selected.studentId}/${selected.parentId}`} side={side} name={title} /> : <div className="grid h-full min-h-64 place-items-center text-sm text-muted">Choose a conversation to begin.</div>}</div>
@@ -172,7 +173,7 @@ export function Conversation({
       </div>
       {resource.data && (
         <form
-          className="flex items-end gap-2 border-t border-border p-3"
+          className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-2 border-t border-border p-3"
           onSubmit={(event) => {
             event.preventDefault();
             const form = event.currentTarget;
@@ -194,7 +195,7 @@ export function Conversation({
               maxLength={2000}
             />
           </label>
-          <div className="flex flex-col items-end gap-2"><ImagePicker value={imageData} onChange={setImageData} /><button className={buttonClass} disabled={action.busy}>Send</button></div>
+          <ImagePicker value={imageData} onChange={setImageData} /><button className={buttonClass} disabled={action.busy}>Send</button>
         </form>
       )}
       {action.error && <p role="alert" className="px-4 pb-3 text-sm text-red-700">{action.error}</p>}

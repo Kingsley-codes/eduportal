@@ -3,10 +3,10 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Menu } from "lucide-react";
+import { AlertTriangle, Bell, Menu } from "lucide-react";
 import type { Category } from "@/lib/api";
 import Dialog from "./dialog";
-import PortalProvider from "./portal-context";
+import PortalProvider, { usePortal } from "./portal-context";
 import Sidebar, { type SidebarArea, type SidebarLink } from "./sidebar";
 import Skeleton from "./skeleton";
 import { DashboardSkeleton, ProfileSkeleton } from "./portal-pages/skeletons";
@@ -112,6 +112,7 @@ export function WorkspaceShell({
   confirmNavigation,
   children,
 }: WorkspaceShellProps) {
+  const { account } = usePortal();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const pageClass = `mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 ${mobileNavigation ? "max-lg:pb-24" : ""}`;
@@ -156,6 +157,7 @@ export function WorkspaceShell({
               </Link>
             )}
           </div>
+          {account.status === "suspended" && <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5 text-amber-950 dark:text-amber-100"><AlertTriangle size={19} className="mt-0.5 shrink-0" aria-hidden="true" /><div><p className="text-sm font-semibold">Your account is currently suspended</p><p className="mt-1 text-sm leading-5 text-amber-900/80 dark:text-amber-100/80">Your platform access is limited to read-only information. Account activities and updates are unavailable while this suspension is active.</p></div></div>}
           {children}
         </main>
         {mobileNavigation && (

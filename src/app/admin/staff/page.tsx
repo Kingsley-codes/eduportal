@@ -279,7 +279,7 @@ export default function Staff() {
                       }
                       label={`${person.firstName} ${person.lastName}`}
                       onView={() => setSelectedStaff({ person })}
-                      actions={statusActions.map((action) => ({
+                      actions={statusActions.filter((action) => !["graduated", "transferred"].includes(action.status)).map((action) => ({
                         label: action.label,
                         disabled: !isStatusActionAvailable(
                           person.status,
@@ -340,6 +340,7 @@ export default function Staff() {
             key={`${category}/${selectedStaff.person._id}`}
             person={selectedStaff.person}
             category={category}
+            actorId={account._id}
             onClose={() => setSelectedStaff(null)}
             onStatusChange={() => setReload((value) => value + 1)}
           />

@@ -77,11 +77,13 @@ function StatusHistory({ history }: { history: StaffDetail["history"] }) {
 export default function StaffDetailsDialog({
   person,
   category,
+  actorId,
   onClose,
   onStatusChange,
 }: {
   person: Account;
   category: StaffCategory;
+  actorId: string;
   onClose: () => void;
   onStatusChange: () => void;
 }) {
@@ -92,7 +94,7 @@ export default function StaffDetailsDialog({
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [action, setAction] = useState<StaffStatusAction>();
-  const [busy, setBusy] = useState<"status" | "email" | null>(null);
+  const [busy, setBusy] = useState<"status" | "email" | "role" | null>(null);
   const endpoint = accountManagementPath(category, person._id);
 
   useEffect(() => {
@@ -188,6 +190,36 @@ export default function StaffDetailsDialog({
         );
       }
       refreshDetails();
+    } catch (error) {
+      setActionError((error as Error).message);
+      if (error instanceof ApiError && error.status === 409) refreshDetails();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function updateAdminRole(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!detail || category !== "admin" || account._id === actorId || !canAct) return;
+    const form = new FormData(event.currentTarget);
+    const nextRole = String(form.get("role") ?? "");
+    const reason = String(form.get("reason") ?? "").trim();
+    if (!reason) {
+      setActionError("Enter a reason for the role change.");
+      return;
+    }
+    if (nextRole === account.role) return;
+    setBusy("role");
+    setActionError("");
+    setNotice("");
+    try {
+      const updated = await api<{ role: string; status: string; __v: number }>(endpoint, {
+        method: "PATCH",
+        body: JSON.stringify({ role: nextRole, reason, version: account.__v }),
+      });
+      setDetail({ ...detail, account: { ...detail.account, ...updated } });
+      setNotice(`Administrator role changed to ${roleLabel(updated.role)}.`);
+      onStatusChange();
     } catch (error) {
       setActionError((error as Error).message);
       if (error instanceof ApiError && error.status === 409) refreshDetails();
@@ -317,12 +349,20 @@ export default function StaffDetailsDialog({
                 <ShieldCheck size={18} className="text-primary" /> Account
                 access
               </h3>
+              {category === "admin" && account._id !== actorId && account.status !== "expelled" && (
+                <form onSubmit={updateAdminRole} className="mt-4 space-y-3 rounded-lg border border-border bg-background p-4">
+                  <div><h4 className="text-sm font-semibold">Administrator role</h4><p className="mt-1 text-xs leading-5 text-muted">Changing this role revokes the administrator’s existing sessions.</p></div>
+                  <label className="block text-xs font-semibold">Access role<select name="role" defaultValue={account.role} disabled={!canAct || busy === "role"} className={`mt-2 ${inputClass}`}>{["admissions", "records", "finance", "superadmin"].map((value) => <option key={value} value={value}>{roleLabel(value)}</option>)}</select></label>
+                  <label className="block text-xs font-semibold">Reason for the change<textarea name="reason" required maxLength={500} rows={2} disabled={!canAct || busy === "role"} className={`mt-2 ${inputClass}`} /></label>
+                  <button type="submit" disabled={!canAct || busy === "role"} className={secondaryClass}>{busy === "role" ? "Saving role…" : "Update role"}</button>
+                </form>
+              )}
               <div
                 role="group"
                 aria-label="Account status actions"
                 className="mt-4 flex flex-wrap gap-2"
               >
-                {statusActions.map((option) => (
+                {statusActions.filter((option) => !["graduated", "transferred"].includes(option.status)).map((option) => (
                   <button
                     key={option.status}
                     type="button"
