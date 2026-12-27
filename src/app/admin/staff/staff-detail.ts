@@ -3,6 +3,7 @@ import { api, type Account, type Category } from "@/lib/api";
 export type StaffCategory = "admin" | "teacher";
 
 export const statusActions = [
+  { label: "Reject application", status: "rejected", effect: "The application will be declined and the student will receive the reason by email. They may reapply." },
   {
     label: "Activate",
     status: "active",
@@ -58,7 +59,8 @@ export function isStatusActionAvailable(
   current: string,
   target: StaffStatusAction["status"],
 ) {
-  if (["expelled", "graduated", "transferred"].includes(current)) return false;
+  if (target === "rejected") return current === "pending";
+  if (["rejected", "expelled", "graduated", "transferred"].includes(current)) return false;
   if (["graduated", "transferred"].includes(target) && !["active", "suspended"].includes(current)) return false;
   return (
     current !== target &&

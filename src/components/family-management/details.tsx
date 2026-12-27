@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
 import Dialog from "@/components/dialog";
 import { ContactDetails } from "@/components/operations/application-fields";
 import { send } from "@/components/operations/shared";
@@ -40,6 +41,9 @@ export default function FamilyDetails({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [parentOptions, setParentOptions] = useState<FamilyAccount[]>([]);
+  const [parentQuery, setParentQuery] = useState("");
   const endpoint = accountManagementPath(category, person._id);
 
   useEffect(() => {
@@ -51,6 +55,15 @@ export default function FamilyDetails({
       });
     return () => controller.abort();
   }, [endpoint, reload]);
+
+  useEffect(() => {
+    if (category !== "student") return;
+    const controller = new AbortController();
+    api<{ items: FamilyAccount[] }>(`/api/admin/parents?q=${encodeURIComponent(parentQuery)}&pageSize=20`, { signal: controller.signal })
+      .then((result) => setParentOptions(result.items))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [category, parentQuery]);
 
   function refresh() {
     setDetail(undefined);
@@ -99,7 +112,7 @@ export default function FamilyDetails({
   const account = detail?.account ?? person;
   function canChangeStatus(target: StaffStatusAction["status"]) {
     return (
-      (category === "student" || !["graduated", "transferred"].includes(target)) &&
+      (category === "student" || !["graduated", "transferred", "rejected"].includes(target)) &&
       (isStatusActionAvailable(account.status, target) ||
       (target === "active" && account.canActivate === true)
       )
@@ -114,9 +127,10 @@ export default function FamilyDetails({
       }}
     >
       <div className="space-y-5 p-5 sm:p-7">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold">
+        <header className="-mx-5 -mt-5 flex flex-wrap items-center gap-4 rounded-t-xl bg-linear-to-r from-primary/15 via-sky-500/10 to-violet-500/15 p-5 sm:-mx-7 sm:-mt-7 sm:p-7">
+          {account.photoUrl ? <Image src={account.photoUrl} alt={`${account.firstName} ${account.lastName}`} width={80} height={80} unoptimized className="size-20 rounded-2xl border-2 border-white/80 object-cover shadow-md" /> : <div aria-hidden="true" className="grid size-20 place-items-center rounded-2xl bg-primary text-2xl font-bold text-background shadow-md">{account.firstName[0]}{account.lastName[0]}</div>}
+          <div className="min-w-0 flex-1">
+            <h2 className="text-2xl font-bold tracking-tight">
               {account.firstName} {account.lastName}
             </h2>
             <p className="mt-1 text-sm text-muted">
@@ -125,7 +139,7 @@ export default function FamilyDetails({
               {account.email}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-3">
             <StaffStatus status={account.status} />
             <button
               type="button"
@@ -162,8 +176,17 @@ export default function FamilyDetails({
         )}
         {detail && (
           <>
-            <section className="space-y-2 rounded-lg border border-border p-4 text-sm">
-              <h3 className="font-semibold">Account details</h3>
+            <section className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
+              <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Account details</h3><button type="button" className={secondaryClass} onClick={() => setEditing(!editing)}>{editing ? "Stop editing" : "Edit details"}</button></div>
+              {editing && <form className="grid gap-3 py-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const raw = Object.fromEntries(new FormData(event.currentTarget)); const values = Object.fromEntries(Object.entries(raw).filter(([key, value]) => key === "phone" || value !== "")); void change(() => send(endpoint, "PATCH", { ...values, version: account.__v }), "Profile details saved."); setEditing(false); }}>
+                <label className="grid gap-1">First name<input className={inputClass} name="firstName" defaultValue={account.firstName} required /></label>
+                <label className="grid gap-1">Last name<input className={inputClass} name="lastName" defaultValue={account.lastName} required /></label>
+                <label className="grid gap-1">Email<input className={inputClass} name="email" type="email" defaultValue={account.email} required /></label>
+                <label className="grid gap-1">Phone<input className={inputClass} name="phone" defaultValue={account.phone ?? ""} /></label>
+                <label className="grid gap-1 sm:col-span-2">Address<input className={inputClass} name="address" defaultValue={account.address ?? ""} /></label>
+                {category === "student" && <label className="grid gap-1">Date of birth<input className={inputClass} name="dateOfBirth" type="date" defaultValue={account.dateOfBirth?.slice(0, 10) ?? ""} /></label>}
+                <div className="sm:col-span-2"><button disabled={busy} className={buttonClass}>Save profile</button></div>
+              </form>}
               {account.phone && <p>Phone · {account.phone}</p>}
               {account.class && (
                 <p>
@@ -178,16 +201,6 @@ export default function FamilyDetails({
               {account.gender && <p>Gender · {account.gender}</p>}
               {account.previousSchool && (
                 <p>Previous school · {account.previousSchool}</p>
-              )}
-              {account.photoUrl && (
-                <a
-                  href={account.photoUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary underline"
-                >
-                  View student photo
-                </a>
               )}
               {category === "parent" && !account.phone && (
                 <p className="text-muted">No phone number provided.</p>
@@ -283,16 +296,12 @@ export default function FamilyDetails({
                 </ul>
               </section>
             )}
-            {category === "student" && detail.parents.length > 0 && (
-              <section>
-                <h3 className="mb-2 font-semibold">Linked parents</h3>
-                <ul className="space-y-2 text-sm">
-                  {detail.parents.map((parent) => (
-                    <li key={parent._id}>
-                      {parent.firstName} {parent.lastName} · {parent.email}
-                    </li>
-                  ))}
-                </ul>
+            {category === "student" && (
+              <section className="space-y-3 rounded-xl border border-sky-500/20 bg-sky-500/5 p-4">
+                <h3 className="font-semibold">Parent links</h3>
+                {detail.parents.length > 0 ? <ul className="grid gap-2 sm:grid-cols-2">{detail.parents.map((parent) => <li key={parent._id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 text-sm"><span>{parent.firstName} {parent.lastName}<span className="block text-xs text-muted">{parent.email}</span></span><button type="button" disabled={busy} className={secondaryClass} onClick={() => void change(() => send(`${endpoint}/parents/${parent._id}`, "PATCH", { linked: false }), "Parent unlinked.")}>Unlink</button></li>)}</ul> : <p className="text-sm text-muted">No parents are linked.</p>}
+                <label className="grid gap-1 text-sm">Find a parent to link<input className={inputClass} value={parentQuery} onChange={(event) => setParentQuery(event.target.value)} placeholder="Search parents by name or email" /></label>
+                <ul className="grid gap-2 sm:grid-cols-2">{parentOptions.filter((parent) => !detail.parents.some((linked) => linked._id === parent._id)).map((parent) => <li key={parent._id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 text-sm"><span>{parent.firstName} {parent.lastName}<span className="block text-xs text-muted">{parent.email}</span></span><button type="button" disabled={busy} className={buttonClass} onClick={() => void change(() => send(`${endpoint}/parents/${parent._id}`, "PATCH", { linked: true }), "Parent linked.")}>Link</button></li>)}</ul>
               </section>
             )}
             <section className="space-y-3 border-t border-border pt-4">

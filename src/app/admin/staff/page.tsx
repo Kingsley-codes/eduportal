@@ -279,7 +279,7 @@ export default function Staff() {
                       }
                       label={`${person.firstName} ${person.lastName}`}
                       onView={() => setSelectedStaff({ person })}
-                      actions={statusActions.filter((action) => !["graduated", "transferred"].includes(action.status)).map((action) => ({
+                      actions={statusActions.filter((action) => !["graduated", "transferred", "rejected"].includes(action.status)).map((action) => ({
                         label: action.label,
                         disabled: !isStatusActionAvailable(
                           person.status,

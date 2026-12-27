@@ -16,6 +16,8 @@ import {
   FolderKanban,
   ArrowLeftRight,
   LifeBuoy,
+  BellRing,
+  CalendarCheck,
 } from "lucide-react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import Workspace from "@/components/workspace";
@@ -76,6 +78,8 @@ const links: SidebarLink[] = [
     requiredRoles: ["superadmin", "finance"],
   },
   { href: "/admin/support", label: "Parent support", icon: LifeBuoy },
+  { href: "/admin/notifications", label: "Notifications", icon: BellRing, requiredRoles: ["superadmin", "admissions", "records"] },
+  { href: "/admin/attendance", label: "Attendance", icon: CalendarCheck, requiredRoles: ["superadmin", "admissions", "records"] },
   {
     href: "/admin/audit",
     label: "Audit logs",

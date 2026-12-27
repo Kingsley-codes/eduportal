@@ -31,10 +31,20 @@ export type Assessment = {
   paidKobo?: number;
   balanceKobo?: number;
   paymentStatus?: string;
-  payments?: { _id: string; kind: string; status: string; provider: string; amountKobo: number; createdAt: string; providerReference?: string; reason?: string }[];
+  payments?: { _id: string; kind: string; status: string; provider: string; amountKobo: number; createdAt: string; verifiedAt?: string; providerReference?: string; txRef?: string; reason?: string }[];
   status: "configured" | "not_configured";
   student?: FeeStudent;
 };
+
+function printReceipt(assessment: Assessment, entry: NonNullable<Assessment["payments"]>[number]) {
+  const receiptWindow = window.open("", "_blank", "width=720,height=800");
+  if (!receiptWindow) return;
+  const escape = (value: string) => value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character]!);
+  const name = assessment.student ? `${assessment.student.firstName} ${assessment.student.lastName}` : "Student";
+  const number = `EPR-${entry._id.slice(-10).toUpperCase()}`;
+  receiptWindow.document.write(`<!doctype html><html><head><title>Receipt ${number}</title><style>body{font:16px Arial,sans-serif;color:#172033;margin:48px}header{border-bottom:3px solid #3756c8;padding-bottom:18px}h1{color:#3756c8}main{margin-top:32px}p{padding:12px 0;border-bottom:1px solid #ddd}.amount{font-size:24px;font-weight:bold;color:#176b51}@media print{button{display:none}}</style></head><body><header><h1>Payment receipt</h1><strong>EduPortal School</strong></header><main><p><b>Receipt number</b><br>${escape(number)}</p><p><b>Student</b><br>${escape(name)}</p><p><b>Assessment</b><br>${escape(`${assessment.className} · ${assessment.sessionName} · ${assessment.termName}`)}</p><p class="amount">Amount paid: ${escape(naira(entry.amountKobo))}</p><p><b>Payment method</b><br>${escape(entry.kind)}</p><p><b>Reference</b><br>${escape(entry.providerReference ?? entry.txRef ?? entry._id)}</p><p><b>Payment date</b><br>${escape(new Date(entry.verifiedAt ?? entry.createdAt).toLocaleString())}</p><p>Payment status: Successful</p></main><button onclick="window.print()">Print or save as PDF</button><script>setTimeout(()=>window.print(),250)</script></body></html>`);
+  receiptWindow.document.close();
+}
 
 export function AssessmentTable({
   items,
@@ -175,7 +185,7 @@ export function AssessmentTable({
                   Assessed total · {naira(detail.totalKobo)}
                 </p>
                 <p className="text-sm text-muted">Paid · {naira(detail.paidKobo ?? 0)} · Balance · {naira(detail.balanceKobo ?? detail.totalKobo)}</p>
-                {detail.payments?.length ? <div><h3 className="text-sm font-semibold">Payment history</h3><ul className="mt-1 divide-y divide-border">{detail.payments.map((entry) => <li key={entry._id} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>{entry.kind} · {entry.status} · {new Date(entry.createdAt).toLocaleDateString()}</span><span>{naira(entry.amountKobo)} {entry.providerReference ? `· ${entry.providerReference}` : ""}</span></li>)}</ul></div> : null}
+                {detail.payments?.length ? <div><h3 className="text-sm font-semibold">Payment history</h3><ul className="mt-1 divide-y divide-border">{detail.payments.map((entry) => <li key={entry._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{entry.kind} · {entry.status} · {new Date(entry.createdAt).toLocaleDateString()} · {naira(entry.amountKobo)} {entry.providerReference ? `· ${entry.providerReference}` : ""}</span>{entry.status === "successful" && <button type="button" onClick={() => printReceipt(detail, entry)} className="text-primary underline">Print or save PDF</button>}</li>)}</ul></div> : null}
                 {showStudent && detail.payments?.some((entry) => entry.status === "successful" && ["online", "cash", "transfer"].includes(entry.kind)) && <FinanceAdjustment payments={detail.payments.filter((entry) => entry.status === "successful" && ["online", "cash", "transfer"].includes(entry.kind))} />}
                 {allowPayment && (detail.balanceKobo ?? detail.totalKobo) > 0 && <PayFee assessment={detail} paymentPath={paymentPath} />}
               </>
