@@ -10,6 +10,8 @@ export type FamilyAccount = Account & {
   gender?: string;
   previousSchool?: string;
   photoUrl?: string | null;
+  levelId?: string;
+  armId?: string;
   canActivate?: boolean;
   contact?: Contact;
   secondContact?: Contact;

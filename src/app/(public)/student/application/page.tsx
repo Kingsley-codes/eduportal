@@ -13,9 +13,10 @@ import {
 } from "@/components/operations/shared";
 
 type Status = {
-  status: "pending" | "active" | "suspended" | "expelled" | "graduated" | "transferred";
+  status: "pending" | "active" | "rejected" | "suspended" | "expelled" | "graduated" | "transferred";
   submittedAt: string;
   admissionNumber?: string;
+  rejectionReason?: string;
 };
 
 export default function StudentAccountStatus() {
@@ -73,6 +74,8 @@ export default function StudentAccountStatus() {
               ? "Awaiting activation"
               : result.status === "active"
                 ? "Account active"
+                : result.status === "rejected"
+                  ? "Application rejected"
                 : result.status === "suspended"
                   ? "Account suspended"
                   : "Account unavailable"}
@@ -80,6 +83,7 @@ export default function StudentAccountStatus() {
           <p className="text-sm text-muted">
             Submitted {result.submittedAt.slice(0, 10)}
           </p>
+          {result.status === "rejected" && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">{result.rejectionReason ? `Reason: ${result.rejectionReason}` : "Your application was rejected. You may submit a new application with updated information."} You may reapply using the student registration form.</p>}
           {result.admissionNumber && (
             <p className="text-sm font-semibold">
               Admission number · {result.admissionNumber}

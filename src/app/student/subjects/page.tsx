@@ -15,14 +15,17 @@ const path = "/api/student/subjects";
 type Offerings = {
   subjects: { subjectId: string; name: string; compulsory: boolean }[];
   canEdit: boolean;
+  canRequestChange: boolean;
   deadline: string;
   selectedIds: string[];
   version: number;
+  changeRequest?: { status: string; reason: string; reviewerNote?: string; createdAt: string } | null;
 };
 
 function Choices({ data, saved }: { data: Offerings; saved: () => void }) {
   const [selected, setSelected] = useState(data.selectedIds);
   const action = useAction();
+  const requestAction = useAction();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void action.run(async () => {
@@ -53,7 +56,7 @@ function Choices({ data, saved }: { data: Offerings; saved: () => void }) {
             <input
               type="checkbox"
               checked={item.compulsory || selected.includes(item.subjectId)}
-              disabled={item.compulsory || !data.canEdit || action.busy}
+              disabled={item.compulsory || (data.canEdit ? action.busy : requestAction.busy)}
               onChange={(event) =>
                 setSelected(
                   event.target.checked
@@ -77,6 +80,15 @@ function Choices({ data, saved }: { data: Offerings; saved: () => void }) {
           {action.busy ? "Saving…" : "Save selections"}
         </button>
       )}
+      {!data.canEdit && data.canRequestChange && <>
+        {data.changeRequest && <p className="rounded-lg border border-border bg-tint p-3 text-sm">Latest request: <strong className="capitalize">{data.changeRequest.status}</strong>{data.changeRequest.reviewerNote ? ` · ${data.changeRequest.reviewerNote}` : ""}</p>}
+        <form className="space-y-3 border-t border-border pt-4" onSubmit={(event) => { event.preventDefault(); const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim(); void requestAction.run(async () => { await send(`${path}/change-requests`, "POST", { subjectIds: selected, reason }); saved(); }); }}>
+          <label className="grid gap-1 text-sm font-medium">Why do you need this change?<textarea name="reason" required maxLength={500} rows={3} className="rounded-lg border border-border bg-surface p-3" /></label>
+          <Feedback error={requestAction.error} />
+          <button className={buttonClass} disabled={requestAction.busy || data.changeRequest?.status === "pending"}>{requestAction.busy ? "Sending…" : "Request subject change"}</button>
+        </form>
+      </>}
+      {!data.canEdit && !data.canRequestChange && <p className="text-sm text-muted">Subject selection will open when the term begins.</p>}
     </form>
   );
 }

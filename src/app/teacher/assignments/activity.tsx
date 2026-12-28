@@ -6,7 +6,7 @@ import { Conversation } from "@/components/operations/class-inbox";
 import { useEffect, useId, useState } from "react";
 import { Users } from "lucide-react";
 import Dialog from "@/components/dialog";
-import { api } from "@/lib/api";
+import { api, buttonClass, secondaryClass } from "@/lib/api";
 import {
   Feedback,
   Heading,
@@ -14,6 +14,7 @@ import {
   Select,
   panel,
   useResource,
+  send,
 } from "@/components/operations/shared";
 import { TeacherSubjects } from "./subjects";
 import { TeacherRelationships } from "./relationships";
@@ -137,6 +138,7 @@ function TeachingWorkspace({
         </section>
       )}
       {context.data && activity === "subjects" && (
+        <>
         <TeacherSubjects
           base={base}
           roster={context.data.roster}
@@ -145,6 +147,8 @@ function TeachingWorkspace({
           dirty={flag}
           changed={context.reload}
         />
+        {!subject && <SubjectChangeRequests base={base} />}
+        </>
       )}
       {context.data && activity === "family-links" && (
         <TeacherRelationships base={base} roster={context.data.roster} />
@@ -197,6 +201,26 @@ function TeachingWorkspace({
       )}
     </>
   );
+}
+
+type SubjectChange = { _id: string; studentName: string; reason: string; requestedSubjects: string[]; createdAt: string };
+function SubjectChangeRequests({ base }: { base: string }) {
+  const [items, setItems] = useState<SubjectChange[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<SubjectChange[]>(`${base}/subject-change-requests`, { signal: controller.signal }).then(setItems).catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message); });
+    return () => controller.abort();
+  }, [base, attempt]);
+  async function review(item: SubjectChange, decision: "approve" | "reject") {
+    setBusy(item._id); setError("");
+    try { await send(`${base}/subject-change-requests/${item._id}`, "PATCH", { decision }); setAttempt((value) => value + 1); }
+    catch (reason) { setError((reason as Error).message); }
+    finally { setBusy(""); }
+  }
+  return <section className={`${panel} space-y-3`}><h2 className="font-semibold">Subject change requests</h2>{error && <p role="alert" className="text-sm text-red-700">{error}</p>}{items.map((item) => <article key={item._id} className="rounded-lg border border-border p-4"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-medium">{item.studentName}</h3><p className="mt-1 text-sm text-muted">{item.reason}</p></div><time className="text-xs text-muted">{new Date(item.createdAt).toLocaleDateString()}</time></div><p className="mt-2 text-sm">Requested subjects: {item.requestedSubjects.join(", ") || "No optional subjects"}</p><div className="mt-3 flex gap-2"><button type="button" className={buttonClass} disabled={Boolean(busy)} onClick={() => void review(item, "approve")}>Approve</button><button type="button" className={secondaryClass} disabled={Boolean(busy)} onClick={() => void review(item, "reject")}>Reject</button></div></article>)}{!items.length && !error && <p className="text-sm text-muted">No subject change requests are waiting for review.</p>}</section>;
 }
 
 export default function TeacherActivity({

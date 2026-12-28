@@ -32,7 +32,7 @@ const dateFormat = new Intl.DateTimeFormat("en-NG", {
   timeZone: "Africa/Lagos",
 });
 const sectionClass =
-  "min-w-0 rounded-xl border border-primary/15 bg-linear-to-br from-primary/5 via-surface to-surface p-5 sm:p-6";
+  "min-w-0 rounded-xl border border-border bg-surface p-5 sm:p-6";
 const dangerClass =
   "inline-flex min-h-11 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50";
 
@@ -240,7 +240,7 @@ export default function StaffDetailsDialog({
 
   return (
     <Dialog wide label={`Staff details for ${name}`} onClose={close}>
-      <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-primary/15 bg-linear-to-r from-primary/15 via-sky-500/10 to-violet-500/15 px-5 py-5 sm:px-8 sm:py-6">
+      <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-tint px-5 py-5 sm:px-8 sm:py-6">
         <div className="flex min-w-0 items-center gap-4">
           {category === "teacher" && !detail && loading ? (
             <Skeleton className="size-16 shrink-0 rounded-xl" />
@@ -269,7 +269,7 @@ export default function StaffDetailsDialog({
         </button>
       </header>
 
-      <div className="bg-linear-to-b from-primary/5 via-background to-background p-5 sm:p-8">
+      <div className="bg-background p-5 sm:p-8">
         {loading && (
           <p role="status" className="sr-only">
             Loading account details

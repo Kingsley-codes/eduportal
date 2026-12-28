@@ -22,6 +22,7 @@ import {
   type StaffStatusAction,
 } from "@/app/admin/staff/staff-detail";
 import type { FamilyAccount, FamilyCategory, FamilyDetail } from "./types";
+import { useResource, type Catalog } from "@/components/operations/shared";
 
 export default function FamilyDetails({
   category,
@@ -44,12 +45,16 @@ export default function FamilyDetails({
   const [editing, setEditing] = useState(false);
   const [parentOptions, setParentOptions] = useState<FamilyAccount[]>([]);
   const [parentQuery, setParentQuery] = useState("");
+  const [placementOperation, setPlacementOperation] = useState<"transfer" | "promote" | "demote">("transfer");
+  const [targetLevel, setTargetLevel] = useState("");
+  const [targetArm, setTargetArm] = useState("");
+  const catalog = useResource<Catalog>(category === "student" ? "/api/admin/academics" : null);
   const endpoint = accountManagementPath(category, person._id);
 
   useEffect(() => {
     const controller = new AbortController();
     api<FamilyDetail>(endpoint, { signal: controller.signal })
-      .then(setDetail)
+      .then((value) => { setDetail(value); setTargetLevel(value.account.levelId ?? ""); setTargetArm(""); })
       .catch((error: Error) => {
         if (!controller.signal.aborted) setLoadError(error.message);
       });
@@ -64,6 +69,10 @@ export default function FamilyDetails({
       .catch(() => undefined);
     return () => controller.abort();
   }, [category, parentQuery]);
+  const account = detail?.account ?? person;
+  const currentLevel = catalog.data?.levels.find((level) => level._id === account.levelId);
+  const placementLevels = catalog.data?.levels.filter((level) => placementOperation === "transfer" ? level._id === account.levelId : level.rank === (currentLevel?.rank ?? 0) + (placementOperation === "promote" ? 1 : -1)) ?? [];
+  const placementArms = catalog.data?.arms.filter((arm) => arm.levelId === targetLevel && arm.active) ?? [];
 
   function refresh() {
     setDetail(undefined);
@@ -109,7 +118,6 @@ export default function FamilyDetails({
     );
   }
 
-  const account = detail?.account ?? person;
   function canChangeStatus(target: StaffStatusAction["status"]) {
     return (
       (category === "student" || !["graduated", "transferred", "rejected"].includes(target)) &&
@@ -127,7 +135,7 @@ export default function FamilyDetails({
       }}
     >
       <div className="space-y-5 p-5 sm:p-7">
-        <header className="-mx-5 -mt-5 flex flex-wrap items-center gap-4 rounded-t-xl bg-linear-to-r from-primary/15 via-sky-500/10 to-violet-500/15 p-5 sm:-mx-7 sm:-mt-7 sm:p-7">
+        <header className="-mx-5 -mt-5 flex flex-wrap items-center gap-4 rounded-t-xl border-b border-border bg-tint p-5 sm:-mx-7 sm:-mt-7 sm:p-7">
           {account.photoUrl ? <Image src={account.photoUrl} alt={`${account.firstName} ${account.lastName}`} width={80} height={80} unoptimized className="size-20 rounded-2xl border-2 border-white/80 object-cover shadow-md" /> : <div aria-hidden="true" className="grid size-20 place-items-center rounded-2xl bg-primary text-2xl font-bold text-background shadow-md">{account.firstName[0]}{account.lastName[0]}</div>}
           <div className="min-w-0 flex-1">
             <h2 className="text-2xl font-bold tracking-tight">
@@ -176,7 +184,7 @@ export default function FamilyDetails({
         )}
         {detail && (
           <>
-            <section className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
+            <section className="space-y-2 rounded-xl border border-border bg-surface p-4 text-sm">
               <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Account details</h3><button type="button" className={secondaryClass} onClick={() => setEditing(!editing)}>{editing ? "Stop editing" : "Edit details"}</button></div>
               {editing && <form className="grid gap-3 py-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const raw = Object.fromEntries(new FormData(event.currentTarget)); const values = Object.fromEntries(Object.entries(raw).filter(([key, value]) => key === "phone" || value !== "")); void change(() => send(endpoint, "PATCH", { ...values, version: account.__v }), "Profile details saved."); setEditing(false); }}>
                 <label className="grid gap-1">First name<input className={inputClass} name="firstName" defaultValue={account.firstName} required /></label>
@@ -297,13 +305,14 @@ export default function FamilyDetails({
               </section>
             )}
             {category === "student" && (
-              <section className="space-y-3 rounded-xl border border-sky-500/20 bg-sky-500/5 p-4">
+              <section className="space-y-3 rounded-xl border border-border bg-surface p-4">
                 <h3 className="font-semibold">Parent links</h3>
                 {detail.parents.length > 0 ? <ul className="grid gap-2 sm:grid-cols-2">{detail.parents.map((parent) => <li key={parent._id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 text-sm"><span>{parent.firstName} {parent.lastName}<span className="block text-xs text-muted">{parent.email}</span></span><button type="button" disabled={busy} className={secondaryClass} onClick={() => void change(() => send(`${endpoint}/parents/${parent._id}`, "PATCH", { linked: false }), "Parent unlinked.")}>Unlink</button></li>)}</ul> : <p className="text-sm text-muted">No parents are linked.</p>}
                 <label className="grid gap-1 text-sm">Find a parent to link<input className={inputClass} value={parentQuery} onChange={(event) => setParentQuery(event.target.value)} placeholder="Search parents by name or email" /></label>
                 <ul className="grid gap-2 sm:grid-cols-2">{parentOptions.filter((parent) => !detail.parents.some((linked) => linked._id === parent._id)).map((parent) => <li key={parent._id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 text-sm"><span>{parent.firstName} {parent.lastName}<span className="block text-xs text-muted">{parent.email}</span></span><button type="button" disabled={busy} className={buttonClass} onClick={() => void change(() => send(`${endpoint}/parents/${parent._id}`, "PATCH", { linked: true }), "Parent linked.")}>Link</button></li>)}</ul>
               </section>
             )}
+            {category === "student" && <section className="space-y-3 rounded-xl border border-border bg-surface p-4"><h3 className="font-semibold">Class placement</h3><p className="text-sm text-muted">Transfer to another arm in this level, or move one level up or down.</p><form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void change(() => send(`${endpoint}/placement`, "PATCH", { operation: placementOperation, levelId: targetLevel, armId: targetArm || undefined, departmentId: placementArms.find((arm) => arm._id === targetArm)?.departmentId || undefined, reason: String(form.get("reason") ?? "") }), "Student placement updated."); }}><label className="grid gap-1 text-sm">Action<select className={inputClass} value={placementOperation} onChange={(event) => { setPlacementOperation(event.target.value as typeof placementOperation); setTargetLevel(""); setTargetArm(""); }}><option value="transfer">Transfer arm</option><option value="promote">Promote one class</option><option value="demote">Demote one class</option></select></label><label className="grid gap-1 text-sm">Target class<select required className={inputClass} value={targetLevel} onChange={(event) => { setTargetLevel(event.target.value); setTargetArm(""); }}><option value="">Choose class</option>{placementLevels.map((level) => <option key={level._id} value={level._id}>{level.name}</option>)}</select></label>{placementArms.length > 0 && <label className="grid gap-1 text-sm">Target arm<select required className={inputClass} value={targetArm} onChange={(event) => setTargetArm(event.target.value)}><option value="">Choose arm</option>{placementArms.map((arm) => <option key={arm._id} value={arm._id}>{arm.name}</option>)}</select></label>}<label className="grid gap-1 text-sm sm:col-span-2">Reason<input className={inputClass} name="reason" required maxLength={500} /></label><div className="sm:col-span-2"><button className={buttonClass} disabled={busy || !targetLevel || (placementArms.length > 0 && !targetArm)}>Save placement</button></div></form>{catalog.error && <p role="alert" className="text-sm text-red-700">{catalog.error}</p>}</section>}
             <section className="space-y-3 border-t border-border pt-4">
               <h3 className="font-semibold">Account actions</h3>
               <div className="flex flex-wrap gap-2">
