@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Dialog from "@/components/dialog";
 import { usePortal } from "@/components/portal-context";
 import {
   ReportSummary,
@@ -17,11 +18,12 @@ import {
   useResource,
   type Page,
 } from "@/components/operations/shared";
-import { buttonClass, secondaryClass } from "@/lib/api";
+import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
 
 function Review({ report, changed }: { report: Report; changed: () => void }) {
   const action = useAction();
   const [returning, setReturning] = useState(false);
+  const [revisionOpen, setRevisionOpen] = useState(false);
   function update(decision: string, reason?: FormDataEntryValue | null) {
     void action.run(async () => {
       await send(`/api/admin/reports/${report._id}`, "PATCH", {
@@ -39,6 +41,7 @@ function Review({ report, changed }: { report: Report; changed: () => void }) {
       </p>
       <ReportSummary data={report.snapshot} />
       <p className="whitespace-pre-wrap text-sm">{report.comment}</p>
+      {report.principalComment && <p className="rounded-lg border border-primary/20 bg-tint p-3 text-sm"><span className="block text-xs font-semibold uppercase tracking-wide text-primary">Principal comment</span><span className="mt-1 block whitespace-pre-wrap">{report.principalComment}</span></p>}
       {report.reviewNote && (
         <p className="rounded-lg bg-tint p-3 text-sm">
           Reviewer feedback · {report.reviewNote}
@@ -76,6 +79,7 @@ function Review({ report, changed }: { report: Report; changed: () => void }) {
           )}
         </div>
       )}
+      {report.status === "published" && report.pendingRevision && <section className="space-y-3 rounded-xl border border-amber-400/50 bg-amber-50/60 p-4 dark:bg-amber-950/20"><div><p className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">Score correction awaiting republication</p><p className="mt-1 text-sm">The published report remains available until this revised version is confirmed.</p></div><ReportSummary data={report.pendingRevision.snapshot} /><p className="rounded-lg bg-surface p-3 text-sm">Correction reason: {report.pendingRevision.reason}</p><button type="button" className={buttonClass} disabled={action.busy} onClick={() => setRevisionOpen(true)}>Review and publish revised report</button></section>}
       {returning && (
         <form
           className="space-y-2"
@@ -96,6 +100,7 @@ function Review({ report, changed }: { report: Report; changed: () => void }) {
         </form>
       )}
       <Feedback error={action.error} />
+      {revisionOpen && report.pendingRevision && <Dialog label="Publish corrected report" onClose={() => { if (!action.busy) setRevisionOpen(false); }}><div className="space-y-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Versioned report correction</p><h3 className="mt-1 text-xl font-semibold">Publish the revised report?</h3><p className="mt-2 text-sm text-muted">The previous published snapshot will be retained in report history. This revision becomes the current report for subsequent eligible reads.</p></div><ReportSummary data={report.pendingRevision.snapshot} /><Feedback error={action.error} /><div className="flex justify-end gap-2"><button type="button" className={secondaryClass} disabled={action.busy} onClick={() => setRevisionOpen(false)}>Keep current report</button><button type="button" className={buttonClass} disabled={action.busy} onClick={() => void action.run(async () => { await send(`/api/admin/reports/${report._id}/revision/publish`, "POST", { version: report.version, reason: report.pendingRevision?.reason }); setRevisionOpen(false); changed(); })}>{action.busy ? "Publishing…" : "Confirm revised publication"}</button></div></div></Dialog>}
     </article>
   );
 }
@@ -208,6 +213,47 @@ function GradeForm({
   );
 }
 
+type TemplateSettings = { template: "formal" | "editorial"; fields: string[] };
+const reportFieldOptions = [
+  ["subjects", "Subject results", "The student’s term results by subject"],
+  ["grades", "Grades", "Grade labels beside each score"],
+  ["positions", "Subject positions", "Position within each subject cohort"],
+  ["attendance", "Attendance", "Class and subject register totals"],
+  ["teacherComment", "Class teacher comment", "Teacher’s narrative comment"],
+  ["principalComment", "Principal comment", "Super Admin’s principal comment"],
+  ["promotion", "Promotion outcome", "Promoted or repeat decision"],
+] as const;
+
+function TemplateEditor({ settings, reload }: { settings: TemplateSettings; reload: () => void }) {
+  const [layout, setLayout] = useState(settings.template);
+  const [fields, setFields] = useState(settings.fields);
+  const action = useAction();
+  function toggle(key: string) {
+    setFields((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
+  }
+  return <form className="mt-4 space-y-5" onSubmit={(event) => { event.preventDefault(); void action.run(async () => { await send("/api/admin/report-template", "PATCH", { template: layout, fields }); reload(); }); }}>
+    <div className="grid gap-3 sm:grid-cols-2">
+      {(["formal", "editorial"] as const).map((value) => <button type="button" key={value} aria-pressed={layout === value} onClick={() => setLayout(value)} className={`rounded-xl border p-4 text-left transition ${layout === value ? "border-primary bg-tint ring-1 ring-primary" : "border-border bg-surface hover:border-primary/50"}`}><span className="block text-xs font-semibold uppercase tracking-wider text-primary">{value === "formal" ? "Layout 01" : "Layout 02"}</span><span className="mt-1 block font-semibold">{value === "formal" ? "Formal record" : "Editorial report"}</span><span className="mt-1 block text-xs leading-5 text-muted">{value === "formal" ? "Structured header, clear sections and a traditional results table." : "A prominent identity panel with a more contemporary report hierarchy."}</span></button>)}
+    </div>
+    <fieldset><legend className="text-sm font-semibold">Report sections</legend><p className="mt-1 text-xs text-muted">Choose which available sections appear in the report preview and printed PDF.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{reportFieldOptions.map(([key, title, description]) => <label key={key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 hover:bg-tint/40"><input type="checkbox" checked={fields.includes(key)} onChange={() => toggle(key)} className="mt-1 size-4 accent-primary" /><span><span className="block text-sm font-semibold">{title}</span><span className="mt-0.5 block text-xs leading-5 text-muted">{description}</span></span></label>)}</div></fieldset>
+    <Feedback error={action.error} />
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><p className="text-xs text-muted">Changes apply to future report previews and downloads. Published academic snapshots remain unchanged.</p><button className={buttonClass} disabled={action.busy || fields.length === 0}>{action.busy ? "Saving template…" : "Save report template"}</button></div>
+  </form>;
+}
+
+function PrincipalComments({ reports, reload }: { reports: Report[]; reload: () => void }) {
+  const { account } = usePortal();
+  const eligible = reports.filter((report) => report.status === "submitted" || report.status === "approved");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [notice, setNotice] = useState("");
+  const action = useAction();
+  if (account.role !== "superadmin") return null;
+  function toggle(id: string) {
+    setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+  return <section className={`${panel} space-y-4`}><header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Super Admin · Principal function</p><h2 className="mt-1 text-lg font-semibold">Principal comments</h2><p className="mt-1 text-sm text-muted">Write one report comment, or apply the same comment to a selected group before publication.</p></div><span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-primary">{selected.length} selected</span></header>{eligible.length ? <><div className="flex flex-wrap gap-2"><button type="button" className={secondaryClass} onClick={() => setSelected(selected.length === eligible.length ? [] : eligible.map((report) => report._id))}>{selected.length === eligible.length ? "Clear selection" : "Select all ready reports on this page"}</button><span className="self-center text-xs text-muted">Only submitted or approved reports can be changed here.</span></div><div className="max-h-64 divide-y divide-border overflow-y-auto rounded-xl border border-border">{eligible.map((report) => <label key={report._id} className="flex cursor-pointer items-start gap-3 p-3 hover:bg-tint/40"><input type="checkbox" checked={selected.includes(report._id)} onChange={() => toggle(report._id)} className="mt-1 size-4 accent-primary" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{report.snapshot?.name ?? "Student report"}</span><span className="mt-0.5 block text-xs text-muted">{report.snapshot?.admissionNumber} · {report.snapshot?.className} · {report.status}</span></span>{report.principalComment && <span className="text-xs font-medium text-primary">Comment saved</span>}</label>)}</div><form className="space-y-3" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const comment = String(new FormData(form).get("comment") ?? "").trim(); setNotice(""); void action.run(async () => { const result = await send<{ updated: number }>("/api/admin/reports/principal-comments", "POST", { reportIds: selected, comment }); setNotice(`Principal comment saved to ${result.updated} report${result.updated === 1 ? "" : "s"}.`); setSelected([]); form.reset(); reload(); }); }}><label className="grid gap-1.5 text-sm font-medium">Principal comment<textarea className={`${inputClass} min-h-24 resize-y`} name="comment" maxLength={2000} required placeholder="Write an individual comment or a shared comment for the selected reports." /></label><Feedback error={action.error} notice={notice} /><div className="flex justify-end"><button className={buttonClass} disabled={action.busy || selected.length === 0}>{action.busy ? "Saving comments…" : selected.length === 1 ? "Save individual comment" : "Save comment to selected reports"}</button></div></form></> : <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted">No submitted or approved reports are available for a principal comment.</p>}</section>;
+}
+
 export default function AdminReports() {
   const { account } = usePortal();
   const allowed = account.role === "superadmin" || account.role === "records";
@@ -220,6 +266,7 @@ export default function AdminReports() {
   const scale = useResource<GradingScale | null>(
     allowed ? "/api/admin/grading-scale" : null,
   );
+  const template = useResource<TemplateSettings>(allowed ? "/api/admin/report-template" : null);
   if (!allowed) return <Feedback error="Records access is required." />;
   return (
     <div className="space-y-5">
@@ -243,6 +290,8 @@ export default function AdminReports() {
           />
         )}
       </details>
+      <details className={panel} open><summary className="cursor-pointer font-semibold">Report card templates</summary><p className="mt-2 text-sm text-muted">Choose a predefined layout and control which existing report fields appear.</p><Feedback error={template.error} loading={template.loading} retry={template.reload} />{template.data && <TemplateEditor key={`${template.data.template}/${template.data.fields.join("|")}`} settings={template.data} reload={template.reload} />}</details>
+      {reports.data && <PrincipalComments reports={reports.data.items} reload={reports.reload} />}
       <Feedback
         error={reports.error}
         loading={reports.loading}

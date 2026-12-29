@@ -11,7 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, BriefcaseBusiness, LayoutGrid, UserRound } from "lucide-react";
+import { ArrowLeftRight, BriefcaseBusiness, CalendarDays, LayoutGrid, UserRound } from "lucide-react";
 import Workspace, { WorkspaceShell } from "@/components/workspace";
 import { Feedback, useResource } from "@/components/operations/shared";
 import { secondaryClass } from "@/lib/api";
@@ -29,6 +29,7 @@ import {
 
 const overviewLink = { href: "/teacher/dashboard", label: "Overview", icon: LayoutGrid };
 const profileLink = { href: "/teacher/profile", label: "My profile", icon: UserRound };
+const calendarLink = { href: "/teacher/calendar", label: "School calendar", icon: CalendarDays };
 
 function currentRole(requested: string, hasClass: boolean, hasSubject: boolean) {
   if (requested === "subject" && hasSubject) return "subject";
@@ -152,7 +153,7 @@ function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
     : [overview, profileLink];
   const teachingLinks = role ? links.slice(1, -1) : [];
   const areas: SidebarArea[] = [
-    { href: overview.href, label: "Home", icon: LayoutGrid, links: [overview] },
+    { href: overview.href, label: "Home", icon: LayoutGrid, links: [overview, calendarLink] },
     ...(teachingLinks.length
       ? [{ href: teachingLinks[0].href, label: "Teaching", icon: BriefcaseBusiness, links: teachingLinks }]
       : []),
@@ -184,7 +185,7 @@ function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
 
 export default function TeacherWorkspace({ children }: { children: React.ReactNode }) {
   return (
-    <Workspace category="teacher" links={[overviewLink, profileLink]} shell={TeacherShell} wide>
+    <Workspace category="teacher" links={[overviewLink, calendarLink, profileLink]} shell={TeacherShell} wide>
       {children}
     </Workspace>
   );

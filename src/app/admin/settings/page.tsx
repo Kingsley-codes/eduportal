@@ -120,6 +120,18 @@ export default function SettingsPage() {
               maxLength={500}
             />
             <Field
+              label="School brand colour"
+              type="color"
+              name="brandColor"
+              defaultValue={school.brandColor ?? "#521f35"}
+            />
+            <Field
+              label="School accent colour"
+              type="color"
+              name="accentColor"
+              defaultValue={school.accentColor ?? "#f0e3e7"}
+            />
+            <Field
               label="Timezone"
               name="timezone"
               placeholder="Africa/Lagos"

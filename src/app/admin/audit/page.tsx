@@ -3,9 +3,10 @@
 import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useState } from "react";
 import Dialog from "@/components/dialog";
+import { Download } from "lucide-react";
 import { RecordRow } from "@/components/operations/record-table";
 import { usePortal } from "@/components/portal-context";
-import { secondaryClass } from "@/lib/api";
+import { api, secondaryClass } from "@/lib/api";
 import {
   Feedback,
   Field,
@@ -163,6 +164,8 @@ export default function AuditPage() {
     to: "",
   });
   const [selected, setSelected] = useState<string>();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const { period, targetType, action, from, to } = filters;
   const custom = period === "custom";
   const invalidRange = custom && Boolean(from && to && from > to);
@@ -183,10 +186,39 @@ export default function AuditPage() {
     setFilters((current) => ({ ...current, [key]: value }));
     setPage(1);
   }
+  async function exportAudit() {
+    setExporting(true);
+    setExportError("");
+    try {
+      const all: AuditEvent[] = [];
+      let pageNumber = 1;
+      let total = 0;
+      do {
+        const params = new URLSearchParams({ period, targetType, action, page: String(pageNumber), ...(custom ? { from, to } : {}) });
+        const result = await api<Page<AuditEvent>>(`/api/admin/audit?${params}`);
+        all.push(...result.items);
+        total = result.total;
+        pageNumber += 1;
+      } while (all.length < total && pageNumber <= 100000);
+      const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+      const rows = [["Event ID", "Action", "Actor", "Record type", "Record ID", "Timestamp UTC"], ...all.map((event) => [event.customId, event.action, actor(event), event.targetType, event.targetId, event.timestamp])];
+      const csv = rows.map((row) => row.map(quote).join(",")).join("\r\n");
+      const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `eduportal-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError((error as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  }
   if (!allowed) return <Feedback error="Super Admin access is required." />;
   return (
     <div className="space-y-5">
-      <Heading title="Audit logs">
+      <Heading title="Audit logs" action={<button type="button" className={secondaryClass} onClick={() => void exportAudit()} disabled={exporting || events.loading || invalidRange}><Download size={16} />{exporting ? "Preparing export…" : "Export CSV"}</button>}>
         Review account, admissions, academic and fee activity.
       </Heading>
       <Feedback
@@ -198,6 +230,7 @@ export default function AuditPage() {
         loading={events.loading}
         retry={events.reload}
       />
+      <Feedback error={exportError} />
       <section className="overflow-hidden rounded-xl border border-border bg-surface">
         <div className="flex flex-wrap items-end gap-3 p-4">
           <Select

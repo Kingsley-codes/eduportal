@@ -30,6 +30,8 @@ export type School = {
   address?: string;
   website?: string;
   logoUrl?: string;
+  brandColor?: string;
+  accentColor?: string;
 };
 export class ApiError extends Error {
   constructor(

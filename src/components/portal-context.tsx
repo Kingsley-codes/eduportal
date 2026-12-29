@@ -118,10 +118,10 @@ export default function PortalProvider({
     );
   }
   return (
-    <Context.Provider
-      value={{ account, category, school, logout, reloadAccount, reloadSchool }}
-    >
-      {children}
+    <Context.Provider value={{ account, category, school, logout, reloadAccount, reloadSchool }}>
+      <div style={{ "--primary": school?.brandColor ?? "#521f35", "--tint": school?.accentColor ?? "#f0e3e7" } as React.CSSProperties} className="contents">
+        {children}
+      </div>
     </Context.Provider>
   );
 }

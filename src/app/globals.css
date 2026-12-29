@@ -33,6 +33,14 @@ body {
   color: var(--foreground);
   font-family: var(--font-jakarta), Arial, sans-serif;
 }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body * { visibility: hidden !important; }
+  #report-print, #report-print * { visibility: visible !important; }
+  #report-print { position: absolute; inset: 0; width: 100%; padding: 0 !important; background: #fff !important; color: #211a1e !important; }
+  #report-print .bg-surface, #report-print .bg-background { background: #fff !important; }
+  #report-print .border-border { border-color: #d9ced3 !important; }
+}
 :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;

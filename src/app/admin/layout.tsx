@@ -18,6 +18,8 @@ import {
   LifeBuoy,
   BellRing,
   CalendarCheck,
+  CalendarRange,
+  ScanEye,
 } from "lucide-react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import Workspace from "@/components/workspace";
@@ -29,6 +31,7 @@ import {
 
 const links: SidebarLink[] = [
   { href: "/admin/dashboard", label: "Overview", icon: LayoutGrid },
+  { href: "/admin/calendar", label: "School calendar", icon: CalendarRange },
   {
     href: "/admin/staff",
     label: "Staff directory",
@@ -65,6 +68,8 @@ const links: SidebarLink[] = [
     icon: FileText,
     requiredRoles: ["superadmin", "records"],
   },
+  { href: "/admin/academic-oversight", label: "Score oversight", icon: ScanEye, requiredRoles: ["superadmin", "records"] },
+  { href: "/admin/academic-records", label: "Academic records", icon: GraduationCap, requiredRoles: ["superadmin", "records"] },
   {
     href: "/admin/fees/assessments",
     label: "Student fee assessments",
@@ -97,19 +102,19 @@ const links: SidebarLink[] = [
 ];
 
 const areas: SidebarArea[] = [
-  { href: "/admin/dashboard", label: "Home", icon: LayoutGrid, links: [links[0]] },
-  { href: "/admin/staff", label: "People", icon: Users, links: links.slice(1, 4) },
+  { href: "/admin/dashboard", label: "Home", icon: LayoutGrid, links: [links[0], links[1]] },
+  { href: "/admin/staff", label: "People", icon: Users, links: links.slice(2, 5) },
   {
     href: "/admin/academics",
     label: "Operations",
     icon: BriefcaseBusiness,
-    links: links.slice(4, 12),
+    links: links.slice(5, 15),
   },
   {
     href: "/admin/recovery",
     label: "Account",
     icon: FolderKanban,
-    links: links.slice(12),
+    links: links.slice(15),
   },
 ];
 

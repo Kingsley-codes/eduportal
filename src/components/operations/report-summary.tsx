@@ -7,6 +7,9 @@ export type Report = {
   status: string;
   comment: string;
   reviewNote?: string;
+  principalComment?: string;
+  pendingRevision?: { snapshot: Report["snapshot"]; reason: string; createdAt: string } | null;
+  history?: { snapshot?: Report["snapshot"]; changedAt: string; reason: string; version?: number }[];
   snapshot?: {
     name: string;
     admissionNumber: string;
