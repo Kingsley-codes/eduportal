@@ -990,6 +990,7 @@ export function TeacherCoursework({
                       end={end}
                       saved={saved}
                       dirty={flag}
+                      close={() => switchView(() => setComponentId(""))}
                     />
                   </details>
                 ) : (
