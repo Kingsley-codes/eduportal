@@ -871,6 +871,7 @@ export function TeacherCoursework({
   const resource = useResource<Book[]>(`${base}/coursework`, true);
   const [bookId, setBookId] = useState("");
   const [componentId, setComponentId] = useState("");
+  const [reviewComponentId, setReviewComponentId] = useState("");
   const [configure, setConfigure] = useState(false);
   const [notice, setNotice] = useState("");
   const [unsaved, setUnsaved] = useState(false);
@@ -891,6 +892,7 @@ export function TeacherCoursework({
   const book =
     resource.data?.find((item) => item._id === bookId) ?? resource.data?.[0];
   const component = book?.components.find((item) => item._id === componentId);
+  const reviewComponent = book?.components.find((item) => item._id === reviewComponentId);
   const performancePageNumber = Math.min(performancePage, Math.max(1, Math.ceil((book?.students.length ?? 0) / performancePageSize)));
   const performanceRows = book?.students.slice((performancePageNumber - 1) * performancePageSize, performancePageNumber * performancePageSize) ?? [];
   function saved() {
@@ -907,6 +909,7 @@ export function TeacherCoursework({
         retry={resource.reload}
         notice={notice}
       />
+      {book && !configure && <div role="tablist" aria-label="Score review views" className="flex gap-2 overflow-x-auto border-b border-border"><button type="button" role="tab" aria-selected={overviewTab === "assessments"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${overviewTab === "assessments" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => switchView(() => setOverviewTab("assessments"))}>Assessments</button><button type="button" role="tab" aria-selected={overviewTab === "performance"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${overviewTab === "performance" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => switchView(() => setOverviewTab("performance"))}>Performance table</button></div>}
       {resource.data && subject && (configure || !book) && (
         <AssessmentForm
           key={book?.version ?? 0}
@@ -945,7 +948,7 @@ export function TeacherCoursework({
                 ))}
               </Select>
             )}
-            {component && (
+            {overviewTab === "assessments" && component && (
               <Select
                 label="Assessment"
                 value={componentId}
@@ -969,7 +972,7 @@ export function TeacherCoursework({
               </button>
             )}
           </section>
-          {component ? (
+          {overviewTab === "assessments" && component ? (
             <div className="space-y-4" key={`${component._id}-${book.version}`}>
               {component.kind === "assignment" &&
                 (subject ? (
@@ -1015,7 +1018,6 @@ export function TeacherCoursework({
             </div>
           ) : (
             <>
-              <div role="tablist" aria-label="Score review views" className="flex gap-2 overflow-x-auto border-b border-border"><button type="button" role="tab" aria-selected={overviewTab === "assessments"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${overviewTab === "assessments" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setOverviewTab("assessments")}>Assessments</button><button type="button" role="tab" aria-selected={overviewTab === "performance"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${overviewTab === "performance" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setOverviewTab("performance")}>Performance table</button></div>
               {overviewTab === "assessments" && <section className={`${panel} space-y-3`}>
                 <h2 className="font-semibold">
                   {book.subjectName} assessments
@@ -1053,9 +1055,9 @@ export function TeacherCoursework({
                               type="button"
                               className={secondaryClass}
                               aria-label={`${subject ? "Enter scores" : "Review scores"} for ${item.label}`}
-                              onClick={() =>
-                                switchView(() => setComponentId(item._id))
-                              }
+                              onClick={() => subject
+                                ? switchView(() => setComponentId(item._id))
+                                : switchView(() => setReviewComponentId(item._id))}
                             >
                               {subject ? "Enter scores" : "Review scores"}
                             </button>
@@ -1110,6 +1112,40 @@ export function TeacherCoursework({
             </>
           )}
         </>
+      )}
+      {book && reviewComponent && !subject && (
+        <Dialog
+          label={`Review scores for ${reviewComponent.label}`}
+          wide
+          onClose={() => switchView(() => setReviewComponentId(""))}
+        >
+          <div className="space-y-4 p-4 sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Score review</p>
+                <h2 className="mt-1 text-xl font-semibold">{reviewComponent.label}</h2>
+                <p className="mt-1 text-sm text-muted">{book.subjectName} · {marks(reviewComponent.maxUnits)} marks</p>
+              </div>
+              <button type="button" className={secondaryClass} onClick={() => switchView(() => setReviewComponentId(""))}>Close</button>
+            </div>
+            {reviewComponent.kind === "assignment" && reviewComponent.task && (
+              <section className={`${panel} space-y-2`}>
+                <h3 className="font-semibold">Assignment instructions · {reviewComponent.task.status}</h3>
+                <p className="whitespace-pre-wrap text-sm">{reviewComponent.task.instructions}</p>
+                <p className="text-sm text-muted">Due {reviewComponent.task.deadline}</p>
+              </section>
+            )}
+            <ScoreForm
+              key={`${book._id}-${reviewComponent._id}-${book.version}`}
+              path={`${base}/coursework/${book._id}/components/${reviewComponent._id}`}
+              book={book}
+              item={reviewComponent}
+              subject={false}
+              saved={saved}
+              dirty={flag}
+            />
+          </div>
+        </Dialog>
       )}
     </div>
   );

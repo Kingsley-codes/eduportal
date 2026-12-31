@@ -257,7 +257,8 @@ export function TeacherAttendance({
   }
   return (
     <div className="space-y-4">
-      <div className={`${panel} flex flex-wrap items-end gap-4`}>
+      <div role="tablist" aria-label="Attendance views" className="flex gap-2 overflow-x-auto border-b border-border"><button type="button" role="tab" aria-selected={view === "register"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${view === "register" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setView("register")}>Daily register</button><button type="button" role="tab" aria-selected={view === "summary"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${view === "summary" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setView("summary")}>Term summary</button></div>
+      {view === "register" && <div className={`${panel} flex flex-wrap items-end gap-4`}>
         <div className="min-w-48">
           <Field
             label="Register date"
@@ -287,15 +288,14 @@ export function TeacherAttendance({
             </select>
           </label>
         )}
-      </div>
+      </div>}
       <Feedback
         error={resource.error}
         loading={resource.loading}
         retry={resource.reload}
         notice={notice}
       />
-      {data && <div role="tablist" aria-label="Attendance views" className="flex gap-2 overflow-x-auto border-b border-border"><button type="button" role="tab" aria-selected={view === "register"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${view === "register" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setView("register")}>Daily register</button><button type="button" role="tab" aria-selected={view === "summary"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${view === "summary" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setView("summary")}>Term summary</button></div>}
-      {data && subject && (
+      {data && view === "register" && subject && (
         <details className={panel}>
           <summary className="cursor-pointer font-semibold">
             Subject meeting dates ({data.meetings.length})

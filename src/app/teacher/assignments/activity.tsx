@@ -77,6 +77,7 @@ function TeachingWorkspace({
   };
   return (
     <>
+      {activity === "subjects" && !subject && <div role="tablist" aria-label="Class subject tools" className="mb-1 flex gap-2 overflow-x-auto border-b border-border"><button type="button" role="tab" aria-selected={subjectView === "selections"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${subjectView === "selections" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setSubjectView("selections")}>Subject selections</button><button type="button" role="tab" aria-selected={subjectView === "requests"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${subjectView === "requests" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setSubjectView("requests")}>Change requests</button></div>}
       <section
         className={`${panel} flex flex-wrap items-center justify-between gap-4`}
       >
@@ -140,7 +141,6 @@ function TeachingWorkspace({
       )}
       {context.data && activity === "subjects" && (
         <div className="space-y-4">
-          {!subject && <div role="tablist" aria-label="Class subject tools" className="flex gap-2 overflow-x-auto border-b border-border"><button type="button" role="tab" aria-selected={subjectView === "selections"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${subjectView === "selections" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setSubjectView("selections")}>Subject selections</button><button type="button" role="tab" aria-selected={subjectView === "requests"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${subjectView === "requests" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setSubjectView("requests")}>Change requests</button></div>}
           {(subject || subjectView === "selections") && <TeacherSubjects base={base} roster={context.data.roster} start={context.data.start} end={context.data.end} dirty={flag} changed={context.reload} />}
           {!subject && subjectView === "requests" && <SubjectChangeRequests base={base} />}
         </div>
