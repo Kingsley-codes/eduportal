@@ -1,9 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { ImagePlus, X } from "lucide-react";
 import { api, buttonClass } from "@/lib/api";
 import {
   Feedback,
-  Field,
   Heading,
   panel,
   useAction,
@@ -28,6 +29,13 @@ type Assignment = {
 
 function Work({ item, reload }: { item: Assignment; reload: () => void }) {
   const action = useAction();
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = photos.map((file) => URL.createObjectURL(file));
+    setPhotoUrls(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [photos]);
   return (
     <section className={`${panel} space-y-3`}>
       <h2 className="font-semibold">
@@ -54,20 +62,14 @@ function Work({ item, reload }: { item: Assignment; reload: () => void }) {
         </div>
       )}
       {item.submittedAt ? (
-        <div className="space-y-1 text-sm"><p className="font-medium text-primary">Submitted{item.graded ? " · Graded" : ""}</p>{item.graded && item.score && <p>Score: {item.score.units}{item.score.feedback ? ` · ${item.score.feedback}` : ""}</p>}</div>
+        <div className="space-y-1 text-sm"><p className="font-medium text-primary">Submitted{item.graded ? " · Graded" : ""}</p>{item.graded && item.score && <div><p className="font-semibold">Score: {item.score.units / 100} / {item.maxUnits / 100}</p>{item.score.feedback && <p className="mt-1 whitespace-pre-wrap text-muted">Teacher feedback: {item.score.feedback}</p>}</div>}</div>
       ) : item.accepting ? (
         <form
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
             const body = new FormData(event.currentTarget);
-            const files = body.getAll("photos").filter((value) => value instanceof File && value.size > 0);
-            if (files.length > 5) {
-              void action.run(async () => {
-                throw new Error("Choose no more than five images.");
-              });
-              return;
-            }
+            photos.forEach((file) => body.append("photos", file));
             void action.run(async () => {
               await api(
                 `/api/student/coursework/${item.bookId}/components/${item.componentId}/submission`,
@@ -87,13 +89,20 @@ function Work({ item, reload }: { item: Assignment; reload: () => void }) {
               placeholder="Write your answer or describe the work you are submitting."
             />
           </label>
-          <Field
-            label="Work images (up to five JPG or PNG files, optional)"
-            type="file"
-            name="photos"
-            accept="image/jpeg,image/png"
-            multiple
-          />
+          <section className="space-y-3" aria-labelledby={`work-images-${item.componentId}`}>
+            <div className="flex items-end justify-between gap-3">
+              <div><h3 id={`work-images-${item.componentId}`} className="text-sm font-semibold">Work images <span className="font-normal text-muted">(optional)</span></h3><p className="mt-1 text-xs text-muted">Upload photos of your work. JPG or PNG, up to 5 images.</p></div>
+              <span className="shrink-0 rounded-full bg-tint px-2.5 py-1 text-xs font-medium text-muted">{photos.length} / 5</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {photos.map((file, index) => <div key={`${file.name}-${index}`} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-tint"><img src={photoUrls[index]} alt={`Work image ${index + 1}`} className="h-full w-full object-cover" /><span className="absolute bottom-2 left-2 max-w-[75%] truncate rounded-md bg-black/65 px-2 py-1 text-xs font-medium text-white">{file.name}</span><button type="button" aria-label={`Remove work image ${index + 1}`} onClick={() => setPhotos((current) => current.filter((_, position) => position !== index))} className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/70 text-white shadow-sm transition hover:bg-black"><X size={16} /></button></div>)}
+              {photos.length < 5 && <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background px-4 text-center transition hover:border-primary hover:bg-tint/40 focus-within:border-primary">
+                <span className="grid size-10 place-items-center rounded-full bg-tint text-primary"><ImagePlus size={19} aria-hidden="true" /></span>
+                <span><span className="block text-sm font-semibold text-foreground">Add images</span><span className="mt-0.5 block text-xs text-muted">Browse JPG or PNG</span></span>
+                <input className="sr-only" type="file" accept="image/jpeg,image/png" multiple onChange={(event) => { const chosen = Array.from(event.target.files ?? []).slice(0, 5 - photos.length); setPhotos((current) => [...current, ...chosen].slice(0, 5)); event.currentTarget.value = ""; }} />
+              </label>}
+            </div>
+          </section>
           <Feedback error={action.error} />
           <button className={buttonClass} disabled={action.busy}>
             Submit work

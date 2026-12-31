@@ -618,6 +618,7 @@ function ScoreForm({
   const [changed, setChanged] = useState<
     Record<string, { marks: string; feedback?: string }>
   >({});
+  const [reviewingEnrollmentId, setReviewingEnrollmentId] = useState("");
   const [studentPage, setStudentPage] = useState(1);
   const [studentPageSize, setStudentPageSize] = useState(20);
   const studentPageData = {
@@ -628,6 +629,10 @@ function ScoreForm({
   };
   const complete = recordedCount(book, item._id);
   const canGrade = subject || (item.kind === "assignment" && Boolean(submissions.data?.length));
+  const reviewingStudent = book.students.find(({ enrollmentId }) => enrollmentId === reviewingEnrollmentId);
+  const reviewingSubmission = submissions.data?.find(({ enrollmentId }) => enrollmentId === reviewingEnrollmentId);
+  const reviewingExisting = reviewingStudent?.scores.find(({ componentId }) => componentId === item._id);
+  const reviewingRow = reviewingStudent ? changed[reviewingStudent.enrollmentId] ?? { marks: reviewingExisting ? marks(reviewingExisting.units) : "", feedback: reviewingExisting?.feedback } : undefined;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = new FormData(event.currentTarget).get("reason");
@@ -653,6 +658,21 @@ function ScoreForm({
         published: !item.published,
         ...(item.published ? { reason } : {}),
       });
+      saved();
+    });
+  }
+  function saveIndividualGrade(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reviewingStudent || !reviewingRow) return;
+    const reason = new FormData(event.currentTarget).get("reason");
+    void action.run(async () => {
+      await send(`${path}/scores`, "PATCH", {
+        version: book.version,
+        changes: [{ enrollmentId: reviewingStudent.enrollmentId, ...reviewingRow }],
+        ...(item.publishedBefore ? { reason } : {}),
+      });
+      setReviewingEnrollmentId("");
+      dirty(false);
       saved();
     });
   }
@@ -765,6 +785,7 @@ function ScoreForm({
                             {submission.response && (
                               <p className="mb-2 max-w-sm whitespace-pre-wrap text-sm">{submission.response}</p>
                             )}
+                            <button type="button" className="mr-3 text-primary underline" onClick={() => setReviewingEnrollmentId(student.enrollmentId)}>Review submission</button>
                             {Array.from({ length: submission.imageCount }, (_, index) => (
                                 <a
                                   className="mr-3 text-primary underline"
@@ -832,6 +853,7 @@ function ScoreForm({
           </>
         )}
       </form>
+      {reviewingStudent && reviewingSubmission && reviewingRow && <Dialog label={`Review ${reviewingStudent.name}'s ${item.label} submission`} wide onClose={() => setReviewingEnrollmentId("")}><form className="space-y-4 p-5 sm:p-7" onSubmit={saveIndividualGrade}><header><p className="text-xs font-semibold uppercase tracking-wider text-primary">{item.label} · {marks(item.maxUnits)} marks</p><h2 className="mt-1 text-xl font-semibold">{reviewingStudent.name}</h2><p className="mt-1 text-sm text-muted">Submitted {new Date(reviewingSubmission.submittedAt).toLocaleString()}</p></header><section className="space-y-2 rounded-lg border border-border bg-background p-4"><h3 className="text-sm font-semibold">Student response</h3><p className="whitespace-pre-wrap text-sm">{reviewingSubmission.response || "No written response."}</p>{reviewingSubmission.imageCount > 0 && <div className="flex flex-wrap gap-2 border-t border-border pt-3">{Array.from({ length: reviewingSubmission.imageCount }, (_, index) => <a key={index} className="rounded-md border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-tint" href={`${path}/submissions/${reviewingStudent.enrollmentId}/photos/${index}`} target="_blank" rel="noreferrer">Open submitted image {index + 1}</a>)}</div>}</section><div className="grid gap-3 sm:grid-cols-2"><Field label="Score" type="number" min="0" max={String(item.maxUnits / 100)} step=".01" value={reviewingRow.marks} onChange={(event) => { setChanged((current) => ({ ...current, [reviewingStudent.enrollmentId]: { ...reviewingRow, marks: event.target.value } })); dirty(true); }} required /><label className="grid gap-2 text-sm font-medium">Feedback<textarea className={inputClass} value={reviewingRow.feedback ?? ""} maxLength={2000} onChange={(event) => { setChanged((current) => ({ ...current, [reviewingStudent.enrollmentId]: { ...reviewingRow, feedback: event.target.value } })); dirty(true); }} /></label></div>{item.publishedBefore && <Field label="Correction reason" name="reason" maxLength={500} required />}<Feedback error={action.error} /><div className="flex justify-end gap-2"><button type="button" className={secondaryClass} onClick={() => setReviewingEnrollmentId("")}>Close</button><button className={buttonClass} disabled={action.busy || !reviewingRow.marks}>{action.busy ? "Saving…" : "Save grade"}</button></div></form></Dialog>}
       {subject && publication}
       {subject && <ImportScores path={path} saved={saved} />}
       {item.publishedBefore && (
