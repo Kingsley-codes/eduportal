@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { ImagePlus, X } from "lucide-react";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import Dialog from "@/components/dialog";
 import {
@@ -266,18 +267,21 @@ function AssignmentForm({
           required
         />
       </div>
-      <div className="space-y-2">
-        <div><p className="text-sm font-medium">Context images</p><p className="text-xs text-muted">Optional · up to three JPG or PNG images</p></div>
-        <label className="flex min-h-24 w-full max-w-xl cursor-pointer items-center justify-center rounded-xl border border-dashed border-border bg-background px-4 py-5 text-center text-sm text-muted hover:border-primary">
-          <span><strong className="text-primary">Choose images</strong><br />{keptCount + newPhotos.length} of 3 selected</span>
-          <input className="sr-only" type="file" accept="image/jpeg,image/png" multiple onChange={(event) => { const chosen = Array.from(event.target.files ?? []).slice(0, Math.max(0, 3 - keptCount)); setNewPhotos((current) => [...current, ...chosen].slice(0, Math.max(0, 3 - keptCount))); dirty(true); event.currentTarget.value = ""; }} />
-        </label>
-        {(item.task?.photos?.length || newPhotos.length) ? <div className="flex flex-wrap gap-3">
-          {item.task?.photos?.map((_, index) => !removedPhotos.includes(index) && <div key={`old-${index}`} className="relative h-24 w-32 overflow-hidden rounded-lg border border-border bg-background"><img src={`${path}/assignment/photos/${index}`} alt={`Existing context image ${index + 1}`} className="h-full w-full object-cover" /><button type="button" aria-label={`Remove image ${index + 1}`} onClick={() => { setRemovedPhotos((items) => [...items, index]); dirty(true); }} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/75 text-lg text-white">×</button></div>)}
-          {newPhotos.map((file, index) => <div key={`${file.name}-${index}`} className="relative h-24 w-32 overflow-hidden rounded-lg border border-border bg-background"><img src={photoUrls[index]} alt={`New context image ${index + 1}`} className="h-full w-full object-cover" /><button type="button" aria-label={`Remove new image ${index + 1}`} onClick={() => { setNewPhotos((items) => items.filter((_, position) => position !== index)); dirty(true); }} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/75 text-lg text-white">×</button></div>)}
-        </div> : null}
-      </div>
-      <Feedback error={action.error} />
+      <section className="space-y-3" aria-labelledby="context-images-title">
+        <div className="flex items-end justify-between gap-3">
+          <div><h3 id="context-images-title" className="text-sm font-semibold">Context images <span className="font-normal text-muted">(optional)</span></h3><p className="mt-1 text-xs text-muted">Add photos students need to complete this assignment. JPG or PNG, up to 3 images.</p></div>
+          <span className="shrink-0 rounded-full bg-tint px-2.5 py-1 text-xs font-medium text-muted">{keptCount + newPhotos.length} / 3</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {item.task?.photos?.map((_, index) => !removedPhotos.includes(index) && <div key={`old-${index}`} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-tint"><img src={`${path}/assignment/photos/${index}`} alt={`Existing context image ${index + 1}`} className="h-full w-full object-cover" /><span className="absolute bottom-2 left-2 rounded-md bg-black/65 px-2 py-1 text-xs font-medium text-white">Image {index + 1}</span><button type="button" aria-label={`Remove image ${index + 1}`} onClick={() => { setRemovedPhotos((items) => [...items, index]); dirty(true); }} className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/70 text-white shadow-sm transition hover:bg-black"><X size={16} /></button></div>)}
+          {newPhotos.map((file, index) => <div key={`${file.name}-${index}`} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-tint"><img src={photoUrls[index]} alt={`New context image ${index + 1}`} className="h-full w-full object-cover" /><span className="absolute bottom-2 left-2 max-w-[75%] truncate rounded-md bg-black/65 px-2 py-1 text-xs font-medium text-white">{file.name}</span><button type="button" aria-label={`Remove new image ${index + 1}`} onClick={() => { setNewPhotos((items) => items.filter((_, position) => position !== index)); dirty(true); }} className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/70 text-white shadow-sm transition hover:bg-black"><X size={16} /></button></div>)}
+          {keptCount + newPhotos.length < 3 && <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background px-4 text-center transition hover:border-primary hover:bg-tint/40 focus-within:border-primary">
+            <span className="grid size-10 place-items-center rounded-full bg-tint text-primary"><ImagePlus size={19} aria-hidden="true" /></span>
+            <span><span className="block text-sm font-semibold text-foreground">Add images</span><span className="mt-0.5 block text-xs text-muted">Browse JPG or PNG</span></span>
+            <input className="sr-only" type="file" accept="image/jpeg,image/png" multiple onChange={(event) => { const chosen = Array.from(event.target.files ?? []).slice(0, Math.max(0, 3 - keptCount)); setNewPhotos((current) => [...current, ...chosen].slice(0, Math.max(0, 3 - keptCount))); dirty(true); event.currentTarget.value = ""; }} />
+          </label>}
+        </div>
+      </section>      <Feedback error={action.error} />
       <div className="flex flex-wrap gap-2">
         {item.task?.status !== "published" && (
           <button
