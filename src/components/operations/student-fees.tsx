@@ -26,8 +26,10 @@ export type Assessment = {
   className: string;
   classLevelName?: string;
   classDetailName?: string;
-  items: { name: string; description?: string; amountKobo: number }[];
+  items: { name: string; description?: string; amountKobo: number; optional?: boolean }[];
   totalKobo?: number;
+  optionalItemNames?: string[];
+  optionalItemsLocked?: boolean;
   paidKobo?: number;
   balanceKobo?: number;
   paymentStatus?: string;
@@ -89,11 +91,7 @@ export function AssessmentTable({
                   ? (item.student?.StudentID ?? item.student?.studentID)
                   : undefined
               }
-              heading={
-                showStudent
-                  ? undefined
-                  : `${item.sessionName} · ${item.termName}`
-              }
+              heading={showStudent ? undefined : ""}
               label={
                 item.student
                   ? `${item.student.firstName} ${item.student.lastName}`
@@ -178,6 +176,7 @@ export function AssessmentTable({
                             {line.description}
                           </p>
                         )}
+                        {line.optional && <p className="mt-1 text-xs font-semibold text-primary">Optional</p>}
                       </div>
                       <span>{naira(line.amountKobo)}</span>
                     </li>
@@ -186,10 +185,11 @@ export function AssessmentTable({
                 <p className="font-semibold">
                   Assessed total · {naira(detail.totalKobo)}
                 </p>
+                {detail.optionalItemsLocked && detail.optionalItemNames?.length ? <p className="text-sm text-muted">Optional items selected: {detail.optionalItemNames.join(", ")}</p> : null}
                 <p className="text-sm text-muted">Paid · {naira(detail.paidKobo ?? 0)} · Balance · {naira(detail.balanceKobo ?? detail.totalKobo)}</p>
                 {detail.payments?.length ? <div><h3 className="text-sm font-semibold">Payment history</h3><ul className="mt-1 divide-y divide-border">{detail.payments.map((entry) => <li key={entry._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{entry.kind} · {entry.status} · {new Date(entry.createdAt).toLocaleDateString()} · {naira(entry.amountKobo)} {entry.providerReference ? `· ${entry.providerReference}` : ""}</span>{entry.status === "successful" && ["online", "cash", "transfer"].includes(entry.kind) && <button type="button" onClick={() => setReceipt(entry)} className="text-primary underline">View receipt</button>}</li>)}</ul></div> : null}
                 {showStudent && detail.payments?.some((entry) => entry.status === "successful" && ["online", "cash", "transfer"].includes(entry.kind)) && <FinanceAdjustment payments={detail.payments.filter((entry) => entry.status === "successful" && ["online", "cash", "transfer"].includes(entry.kind))} />}
-                {allowPayment && (detail.balanceKobo ?? detail.totalKobo) > 0 && <PayFee assessment={detail} paymentPath={paymentPath} />}
+                {allowPayment && ((detail.balanceKobo ?? detail.totalKobo ?? 0) > 0 || (!detail.optionalItemsLocked && detail.items.some((item) => item.optional))) && <PayFee assessment={detail} paymentPath={paymentPath} />}
               </>
             )}
             <button
@@ -235,10 +235,24 @@ function FinanceAdjustment({ payments }: { payments: NonNullable<Assessment["pay
 }
 
 function PayFee({ assessment, paymentPath }: { assessment: Assessment; paymentPath: string }) {
-  const balance = assessment.balanceKobo ?? assessment.totalKobo ?? 0;
-  const [amount, setAmount] = useState((balance / 100).toFixed(2));
+  const baseBalance = assessment.balanceKobo ?? assessment.totalKobo ?? 0;
+  const optionalItems = assessment.items.filter((item) => item.optional);
+  const [selectedOptional, setSelectedOptional] = useState(assessment.optionalItemNames ?? []);
+  const [amount, setAmount] = useState((baseBalance / 100).toFixed(2));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const selectedOptionalTotal = optionalItems
+    .filter((item) => selectedOptional.includes(item.name))
+    .reduce((sum, item) => sum + item.amountKobo, 0);
+  const balance = baseBalance + (assessment.optionalItemsLocked ? 0 : selectedOptionalTotal);
+  function toggleOptional(name: string, checked: boolean) {
+    const next = checked
+      ? [...selectedOptional, name]
+      : selectedOptional.filter((item) => item !== name);
+    setSelectedOptional(next);
+    const extra = optionalItems.filter((item) => next.includes(item.name)).reduce((sum, item) => sum + item.amountKobo, 0);
+    setAmount(((baseBalance + (assessment.optionalItemsLocked ? 0 : extra)) / 100).toFixed(2));
+  }
   async function pay() {
     const amountKobo = Math.round(Number(amount) * 100);
     if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0 || amountKobo > balance) {
@@ -247,11 +261,13 @@ function PayFee({ assessment, paymentPath }: { assessment: Assessment; paymentPa
     }
     setBusy(true); setError("");
     try {
-      const result = await api<{ paymentUrl: string }>(paymentPath, { method: "POST", body: JSON.stringify({ assessmentId: assessment._id, amountKobo }) });
+      const result = await api<{ paymentUrl: string }>(paymentPath, { method: "POST", body: JSON.stringify({ assessmentId: assessment._id, amountKobo, optionalItemNames: selectedOptional }) });
       window.location.assign(result.paymentUrl);
     } catch (issue) { setError((issue as Error).message); setBusy(false); }
   }
   return <div className="grid gap-2 sm:max-w-sm">
+    {optionalItems.length > 0 && <fieldset className="space-y-2 rounded-lg border border-border p-3"><legend className="px-1 text-sm font-semibold">Optional fee items</legend>{optionalItems.map((item) => <label key={item.name} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={selectedOptional.includes(item.name)} disabled={assessment.optionalItemsLocked} onChange={(event) => toggleOptional(item.name, event.target.checked)} /><span className="flex-1">{item.name}<span className="float-right font-medium">{naira(item.amountKobo)}</span>{item.description && <span className="mt-0.5 block text-xs text-muted">{item.description}</span>}</span></label>)}{assessment.optionalItemsLocked && <p className="text-xs text-muted">These choices were fixed when the first payment was started or recorded.</p>}</fieldset>}
+    <p className="text-sm text-muted">Amount due with selected optional items: {naira(balance)}</p>
     <label className="grid gap-1 text-sm font-medium">Amount to pay (₦)<input className="min-h-11 rounded-lg border border-border bg-surface px-3" type="number" min="1" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
     {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
     <button className={buttonClass} disabled={busy} onClick={pay}>{busy ? "Opening Flutterwave…" : "Pay with Flutterwave"}</button>

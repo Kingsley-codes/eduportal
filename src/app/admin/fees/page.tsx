@@ -25,7 +25,7 @@ import {
   type Page,
 } from "@/components/operations/shared";
 
-type FeeLine = { name: string; description: string; amountKobo: number };
+type FeeLine = { name: string; description: string; amountKobo: number; optional?: boolean };
 type Fee = {
   _id: string;
   sessionId: string;
@@ -99,7 +99,8 @@ function FeeEditor({
       name: item.name,
       description: item.description,
       amount: decimalNaira(item.amountKobo),
-    })) ?? [{ key: "first", name: "", description: "", amount: "" }],
+      optional: item.optional ?? false,
+    })) ?? [{ key: "first", name: "", description: "", amount: "", optional: false }],
   );
   const isRevision = Boolean(revise || source?.replaces);
   const levelId = levelIds.length === 1 ? levelIds[0] : "";
@@ -147,10 +148,11 @@ function FeeEditor({
           ...(levelIds.length > 1
             ? { levelIds }
             : { levelId, armId, departmentId }),
-          items: lines.map(({ name, description, amount }) => ({
+          items: lines.map(({ name, description, amount, optional }) => ({
             name,
             description,
             amountKobo: parseKobo(amount),
+            optional: optional ?? false,
           })),
           ...(existing ? { version: existing.version } : {}),
           ...(revise && source
@@ -332,6 +334,7 @@ function FeeEditor({
                   change(line.key, "description", event.target.value)
                 }
               />
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={line.optional} onChange={(event) => setLines(lines.map((item) => item.key === line.key ? { ...item, optional: event.target.checked } : item))} className="mt-1 size-4 accent-primary" /><span><span className="font-medium">Optional fee</span><span className="mt-0.5 block text-xs text-muted">Students or parents can choose this item when making their first payment.</span></span></label>
               {lines.length > 1 && (
                 <button
                   type="button"
@@ -358,6 +361,7 @@ function FeeEditor({
                     name: "",
                     description: "",
                     amount: "",
+                    optional: false,
                   },
                 ])
               }
@@ -492,7 +496,7 @@ function FeeDetails({
                 label={line.name}
                 onView={() => setLineDetail(line)}
               >
-                <TableCell label="Description">{line.description || "—"}</TableCell>
+                <TableCell label="Description">{line.description || "—"}{line.optional && <span className="ml-2 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-primary">Optional</span>}</TableCell>
                 <TableCell label="Amount">{naira(line.amountKobo)}</TableCell>
               </RecordRow>
             ))}
@@ -503,6 +507,7 @@ function FeeDetails({
             title={lineDetail.name}
             close={() => setLineDetail(undefined)}
             fields={[
+              ["Type", lineDetail.optional ? "Optional" : "Required"],
               ["Amount", naira(lineDetail.amountKobo)],
               ["Description", lineDetail.description || undefined],
             ]}

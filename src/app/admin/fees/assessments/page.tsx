@@ -30,6 +30,7 @@ function ManualPaymentDialog({ close, saved }: { close: () => void; saved: () =>
   const [sessionId, setSessionId] = useState("");
   const [termId, setTermId] = useState("");
   const [amount, setAmount] = useState("");
+  const [optionalItemNames, setOptionalItemNames] = useState<string[]>([]);
   const [method, setMethod] = useState<"cash" | "transfer">("cash");
   const [paidById, setPaidById] = useState("");
   const [reference, setReference] = useState("");
@@ -58,6 +59,14 @@ function ManualPaymentDialog({ close, saved }: { close: () => void; saved: () =>
   const sessions = Array.from(new Map(options.map((item) => [item.sessionId, item.sessionName])).entries());
   const terms = options.filter((item) => item.sessionId === sessionId);
   const assessment = terms.find((item) => item.termId === termId);
+  useEffect(() => {
+    setOptionalItemNames(assessment?.optionalItemNames ?? []);
+  }, [assessment?._id, assessment?.optionalItemsLocked]);
+  const optionalItems = assessment?.items.filter((item) => item.optional) ?? [];
+  const optionalTotalKobo = optionalItems.filter((item) => optionalItemNames.includes(item.name)).reduce((sum, item) => sum + item.amountKobo, 0);
+  const dueKobo = assessment
+    ? (assessment.balanceKobo ?? assessment.totalKobo ?? 0) + (assessment.optionalItemsLocked ? 0 : optionalTotalKobo)
+    : 0;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!assessment) { setError("Choose a session and term."); return; }
@@ -65,7 +74,8 @@ function ManualPaymentDialog({ close, saved }: { close: () => void; saved: () =>
     try { amountKobo = parseKobo(amount); } catch (issue) { setError((issue as Error).message); return; }
     setError(""); setBusy(true);
     try {
-      await api("/api/admin/fees/payments/manual", { method: "POST", body: JSON.stringify({ assessmentId: assessment._id, amountKobo, method, paidById, ...(method === "transfer" && reference ? { reference } : {}), ...(notes ? { notes } : {}) }) });
+      if (amountKobo > dueKobo) { setError("Amount exceeds the selected fees due."); return; }
+      await api("/api/admin/fees/payments/manual", { method: "POST", body: JSON.stringify({ assessmentId: assessment._id, amountKobo, optionalItemNames, method, paidById, ...(method === "transfer" && reference ? { reference } : {}), ...(notes ? { notes } : {}) }) });
       saved();
     } catch (issue) { setError((issue as Error).message); }
     finally { setBusy(false); }
@@ -82,8 +92,10 @@ function ManualPaymentDialog({ close, saved }: { close: () => void; saved: () =>
           <p className="text-sm text-muted sm:col-span-2">{student.name} · {student.studentId}</p>
           <label className="grid gap-1 text-sm font-medium sm:col-span-2">Paid by<select className={inputClass} value={paidById} required onChange={(event) => setPaidById(event.target.value)}><option value={student._id}>{student.name} (student)</option>{student.parents.map((parent) => <option key={parent.id} value={parent.id}>{parent.name}{parent.parentId ? ` · ${parent.parentId}` : ""} (parent)</option>)}</select></label>
           <label className="grid gap-1 text-sm font-medium">Session<select className={inputClass} value={sessionId} required onChange={(event) => { setSessionId(event.target.value); setTermId(""); }}><option value="">Choose session</option>{sessions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-          <label className="grid gap-1 text-sm font-medium">Term and fees<select className={inputClass} value={termId} required onChange={(event) => setTermId(event.target.value)} disabled={!sessionId}><option value="">Choose term</option>{terms.map((item) => <option key={item._id} value={item.termId} disabled={item.status !== "configured" || (item.balanceKobo ?? 0) <= 0}>{item.termName} · {naira(item.totalKobo ?? 0)} assessed · {naira(item.balanceKobo ?? 0)} due</option>)}</select></label>
-          {assessment && <p className="text-sm text-muted sm:col-span-2">Paid {naira(assessment.paidKobo ?? 0)} of {naira(assessment.totalKobo ?? 0)} · Balance {naira(assessment.balanceKobo ?? 0)}</p>}
+          <label className="grid gap-1 text-sm font-medium">Term and fees<select className={inputClass} value={termId} required onChange={(event) => setTermId(event.target.value)} disabled={!sessionId}><option value="">Choose term</option>{terms.map((item) => <option key={item._id} value={item.termId} disabled={item.status !== "configured" || ((item.balanceKobo ?? 0) <= 0 && (item.optionalItemsLocked || !item.items.some((line) => line.optional)))}>{item.termName} · {naira(item.totalKobo ?? 0)} assessed · {naira(item.balanceKobo ?? 0)} due</option>)}</select></label>
+        {assessment && <p className="text-sm text-muted sm:col-span-2">Paid {naira(assessment.paidKobo ?? 0)} of {naira(assessment.totalKobo ?? 0)} · Balance {naira(assessment.balanceKobo ?? 0)}</p>}
+        {assessment && optionalItems.length > 0 && <fieldset className="space-y-2 rounded-lg border border-border p-3 sm:col-span-2"><legend className="px-1 text-sm font-semibold">Optional fee items</legend>{optionalItems.map((item) => <label key={item.name} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={optionalItemNames.includes(item.name)} disabled={assessment.optionalItemsLocked} onChange={(event) => setOptionalItemNames((current) => event.target.checked ? [...current, item.name] : current.filter((name) => name !== item.name))} /><span className="flex-1">{item.name}<span className="float-right font-medium">{naira(item.amountKobo)}</span>{item.description && <span className="mt-0.5 block text-xs text-muted">{item.description}</span>}</span></label>)}{assessment.optionalItemsLocked && <p className="text-xs text-muted">These choices were fixed when the first payment was started or recorded.</p>}</fieldset>}
+        {assessment && <p className="text-sm font-medium sm:col-span-2">Selected fees due: {naira(dueKobo)}</p>}
           <label className="grid gap-1 text-sm font-medium">Amount (₦)<input className={inputClass} required value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" /></label>
           <label className="grid gap-1 text-sm font-medium">Method<select className={inputClass} value={method} onChange={(event) => setMethod(event.target.value as "cash" | "transfer")}><option value="cash">Cash</option><option value="transfer">Bank transfer</option></select></label>
           {method === "transfer" && <label className="grid gap-1 text-sm font-medium">Transfer reference (optional)<input className={inputClass} value={reference} onChange={(event) => setReference(event.target.value)} /></label>}
