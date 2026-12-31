@@ -328,6 +328,7 @@ export function StudentAssignments({
 }) {
   const resource = useResource<Book[]>(`${base}/coursework`, true);
   const [componentId, setComponentId] = useState("");
+  const [scoreModalComponentId, setScoreModalComponentId] = useState("");
   const [configure, setConfigure] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const [notice, setNotice] = useState("");
@@ -919,6 +920,7 @@ export function TeacherCoursework({
     resource.data?.find((item) => item._id === bookId) ?? resource.data?.[0];
   const component = book?.components.find((item) => item._id === componentId);
   const reviewComponent = book?.components.find((item) => item._id === reviewComponentId);
+  const scoreModalComponent = book?.components.find((item) => item._id === scoreModalComponentId);
   const performancePageNumber = Math.min(performancePage, Math.max(1, Math.ceil((book?.students.length ?? 0) / performancePageSize)));
   const performanceRows = book?.students.slice((performancePageNumber - 1) * performancePageSize, performancePageNumber * performancePageSize) ?? [];
   function saved() {
@@ -1083,7 +1085,7 @@ export function TeacherCoursework({
                               className={secondaryClass}
                               aria-label={`${subject ? "Enter scores" : "Review scores"} for ${item.label}`}
                               onClick={() => subject
-                                ? switchView(() => setComponentId(item._id))
+                                ? setScoreModalComponentId(item._id)
                                 : switchView(() => setReviewComponentId(item._id))}
                             >
                               {subject ? "Enter scores" : "Review scores"}
@@ -1168,6 +1170,33 @@ export function TeacherCoursework({
               book={book}
               item={reviewComponent}
               subject={false}
+              saved={saved}
+              dirty={flag}
+            />
+          </div>
+        </Dialog>
+      )}
+      {book && scoreModalComponent && subject && (
+        <Dialog
+          label={`Enter scores for ${scoreModalComponent.label}`}
+          wide
+          onClose={() => setScoreModalComponentId("")}
+        >
+          <div className="p-4 sm:p-6">
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Score entry</p>
+                <h2 className="mt-1 text-xl font-semibold">{scoreModalComponent.label}</h2>
+                <p className="mt-1 text-sm text-muted">{book.subjectName} · {marks(scoreModalComponent.maxUnits)} marks</p>
+              </div>
+              <button type="button" className={secondaryClass} onClick={() => setScoreModalComponentId("")}>Close</button>
+            </div>
+            <ScoreForm
+              key={`${book._id}-${scoreModalComponent._id}-${book.version}`}
+              path={`${base}/coursework/${book._id}/components/${scoreModalComponent._id}`}
+              book={book}
+              item={scoreModalComponent}
+              subject
               saved={saved}
               dirty={flag}
             />
