@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
+import Dialog from "@/components/dialog";
 import {
   Feedback,
   Field,
@@ -195,6 +196,7 @@ function AssignmentForm({
   end,
   saved,
   dirty,
+  close,
 }: {
   path: string;
   item: Component;
@@ -203,8 +205,18 @@ function AssignmentForm({
   end: string;
   saved: () => void;
   dirty: (value: boolean) => void;
+  close: () => void;
 }) {
   const action = useAction();
+  const [newPhotos, setNewPhotos] = useState<File[]>([]);
+  const [removedPhotos, setRemovedPhotos] = useState<number[]>([]);
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const keptCount = (item.task?.photos?.length ?? 0) - removedPhotos.length;
+  useEffect(() => {
+    const urls = newPhotos.map((file) => URL.createObjectURL(file));
+    setPhotoUrls(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [newPhotos]);
   return (
     <form
       className={`${panel} space-y-3`}
@@ -215,19 +227,18 @@ function AssignmentForm({
           event.currentTarget,
           (event.nativeEvent as SubmitEvent).submitter,
         );
-        const photos = form.getAll("photos").filter((value) => value instanceof File && value.size > 0);
         void action.run(async () => {
-          if (photos.length > 3) throw new Error("Choose no more than three images.");
+          if (newPhotos.length + keptCount > 3) throw new Error("Choose no more than three images.");
           form.set("version", String(version));
+          form.set("removePhotoIndexes", JSON.stringify(removedPhotos));
+          newPhotos.forEach((file) => form.append("photos", file));
           await api(`${path}/assignment`, { method: "PATCH", body: form });
           dirty(false);
           saved();
         });
       }}
     >
-      <h2 className="font-semibold">
-        {item.task ? item.label : `Create ${item.label}`}
-      </h2>
+      <div className="flex items-start justify-between gap-3"><h2 className="font-semibold">{item.task ? item.label : `Create ${item.label}`}</h2><button type="button" className={secondaryClass} onClick={close}>Close</button></div>
       <p className="text-sm text-muted">
         {marks(item.maxUnits)} marks
         {item.task &&
@@ -255,29 +266,17 @@ function AssignmentForm({
           required
         />
       </div>
-      <Field
-        label="Context images (up to three JPG or PNG files)"
-        type="file"
-        name="photos"
-        accept="image/jpeg,image/png"
-        multiple
-      />
-      {item.task?.photos?.length ? (
-        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          <span className="text-muted">Current context images:</span>
-          {item.task.photos.map((_, index) => (
-            <a
-              className="text-primary underline"
-              href={`${path}/assignment/photos/${index}`}
-              target="_blank"
-              rel="noreferrer"
-              key={index}
-            >
-              Image {index + 1}
-            </a>
-          ))}
-        </div>
-      ) : null}
+      <div className="space-y-2">
+        <div><p className="text-sm font-medium">Context images</p><p className="text-xs text-muted">Optional · up to three JPG or PNG images</p></div>
+        <label className="flex min-h-24 w-full max-w-xl cursor-pointer items-center justify-center rounded-xl border border-dashed border-border bg-background px-4 py-5 text-center text-sm text-muted hover:border-primary">
+          <span><strong className="text-primary">Choose images</strong><br />{keptCount + newPhotos.length} of 3 selected</span>
+          <input className="sr-only" type="file" accept="image/jpeg,image/png" multiple onChange={(event) => { const chosen = Array.from(event.target.files ?? []).slice(0, Math.max(0, 3 - keptCount)); setNewPhotos((current) => [...current, ...chosen].slice(0, Math.max(0, 3 - keptCount))); dirty(true); event.currentTarget.value = ""; }} />
+        </label>
+        {(item.task?.photos?.length || newPhotos.length) ? <div className="flex flex-wrap gap-3">
+          {item.task?.photos?.map((_, index) => !removedPhotos.includes(index) && <div key={`old-${index}`} className="relative h-24 w-32 overflow-hidden rounded-lg border border-border bg-background"><img src={`${path}/assignment/photos/${index}`} alt={`Existing context image ${index + 1}`} className="h-full w-full object-cover" /><button type="button" aria-label={`Remove image ${index + 1}`} onClick={() => { setRemovedPhotos((items) => [...items, index]); dirty(true); }} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/75 text-lg text-white">×</button></div>)}
+          {newPhotos.map((file, index) => <div key={`${file.name}-${index}`} className="relative h-24 w-32 overflow-hidden rounded-lg border border-border bg-background"><img src={photoUrls[index]} alt={`New context image ${index + 1}`} className="h-full w-full object-cover" /><button type="button" aria-label={`Remove new image ${index + 1}`} onClick={() => { setNewPhotos((items) => items.filter((_, position) => position !== index)); dirty(true); }} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/75 text-lg text-white">×</button></div>)}
+        </div> : null}
+      </div>
       <Feedback error={action.error} />
       <div className="flex flex-wrap gap-2">
         {item.task?.status !== "published" && (
@@ -328,6 +327,7 @@ export function StudentAssignments({
   const [configure, setConfigure] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const [notice, setNotice] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const book = resource.data?.[0];
   const slots =
     book?.components.filter(({ kind }) => kind === "assignment") ?? [];
@@ -339,11 +339,14 @@ export function StudentAssignments({
     dirty(value);
   }
 
-  function closeEditor() {
-    if (unsaved && !window.confirm("Discard your unsaved changes?")) return;
+  function discardEditor() {
     flag(false);
     setComponentId("");
     setConfigure(false);
+  }
+  function closeEditor() {
+    if (unsaved) setConfirmDiscard(true);
+    else discardEditor();
   }
 
   function saved(message: string) {
@@ -356,6 +359,7 @@ export function StudentAssignments({
 
   return (
     <div className="space-y-4">
+      {confirmDiscard && <Dialog label="Discard assignment changes" onClose={() => setConfirmDiscard(false)}><div className="space-y-4"><div><h2 className="text-lg font-semibold">Discard assignment changes?</h2><p className="mt-1 text-sm text-muted">Your edits will be lost.</p></div><div className="flex justify-end gap-2"><button type="button" className={secondaryClass} onClick={() => setConfirmDiscard(false)}>Keep editing</button><button type="button" className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white" onClick={() => { setConfirmDiscard(false); discardEditor(); }}>Discard changes</button></div></div></Dialog>}
       <Feedback
         error={resource.error}
         loading={resource.loading}
@@ -375,6 +379,8 @@ export function StudentAssignments({
           saved={() => saved("Assessment structure saved.")}
         />
       ) : current && book ? (
+        <Dialog label={`${current.task ? "Edit" : "Create"} ${current.label} assignment`} wide onClose={closeEditor}>
+        <div className="p-5 sm:p-7">
         <AssignmentForm
           key={`${book.version}-${current._id}`}
           path={`${base}/coursework/${book._id}/components/${current._id}`}
@@ -384,7 +390,10 @@ export function StudentAssignments({
           end={end}
           dirty={flag}
           saved={() => saved("Assignment saved.")}
+          close={closeEditor}
         />
+        </div>
+        </Dialog>
       ) : (
         resource.data && (
           <section className={`${panel} space-y-4`}>
@@ -614,6 +623,7 @@ function ScoreForm({
     pageSize: studentPageSize,
   };
   const complete = recordedCount(book, item._id);
+  const canGrade = subject || (item.kind === "assignment" && Boolean(submissions.data?.length));
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = new FormData(event.currentTarget).get("reason");
@@ -696,7 +706,7 @@ function ScoreForm({
                 <th>Student</th>
                 <th>Score</th>
                 {item.task && <th>Submission</th>}
-                {subject && item.task && <th>Feedback</th>}
+                {canGrade && item.task && <th>Feedback</th>}
               </tr>
             </thead>
             <tbody>
@@ -720,7 +730,7 @@ function ScoreForm({
                       </div>
                     </th>
                     <td>
-                      {subject ? (
+                      {canGrade && (!item.task || submission) ? (
                         <input
                           className={`${inputClass} min-w-24`}
                           aria-label={`Score for ${student.name}`}
@@ -766,7 +776,7 @@ function ScoreForm({
                           : "Pending"}
                       </td>
                     )}
-                    {subject && item.task && (
+                    {canGrade && item.task && submission && (
                       <td>
                         <textarea
                           className={inputClass}
@@ -793,7 +803,7 @@ function ScoreForm({
           </table>
         </div>
         <Pagination data={studentPageData} update={setStudentPage} pageSize={studentPageSize} changePageSize={(value) => { setStudentPageSize(value); setStudentPage(1); }} />
-        {subject && book.students.length > 0 && (
+        {canGrade && book.students.length > 0 && (
           <>
             {!item.published && (
               <p className="text-sm text-muted">
@@ -864,17 +874,20 @@ export function TeacherCoursework({
   const [configure, setConfigure] = useState(false);
   const [notice, setNotice] = useState("");
   const [unsaved, setUnsaved] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [performancePage, setPerformancePage] = useState(1);
   const [performancePageSize, setPerformancePageSize] = useState(20);
+  const [overviewTab, setOverviewTab] = useState<"assessments" | "performance">("assessments");
   function flag(value: boolean) {
     setUnsaved(value);
     dirty(value);
   }
   function switchView(action: () => void) {
-    if (unsaved && !window.confirm("Discard your unsaved changes?")) return;
+    if (unsaved) { setPendingView(() => action); setConfirmDiscard(true); return; }
     flag(false);
     action();
   }
+  const [pendingView, setPendingView] = useState<(() => void) | null>(null);
   const book =
     resource.data?.find((item) => item._id === bookId) ?? resource.data?.[0];
   const component = book?.components.find((item) => item._id === componentId);
@@ -887,6 +900,7 @@ export function TeacherCoursework({
   }
   return (
     <div className="space-y-4">
+      {confirmDiscard && <Dialog label="Discard score changes" onClose={() => { setConfirmDiscard(false); setPendingView(null); }}><div className="space-y-4"><div><h2 className="text-lg font-semibold">Discard score changes?</h2><p className="mt-1 text-sm text-muted">Your edits will be lost.</p></div><div className="flex justify-end gap-2"><button type="button" className={secondaryClass} onClick={() => { setConfirmDiscard(false); setPendingView(null); }}>Keep editing</button><button type="button" className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white" onClick={() => { const action = pendingView; setConfirmDiscard(false); setPendingView(null); flag(false); action?.(); }}>Discard changes</button></div></div></Dialog>}
       <Feedback
         error={resource.error}
         loading={resource.loading}
@@ -1001,7 +1015,8 @@ export function TeacherCoursework({
             </div>
           ) : (
             <>
-              <section className={`${panel} space-y-3`}>
+              <div role="tablist" aria-label="Score review views" className="flex gap-2 overflow-x-auto border-b border-border"><button type="button" role="tab" aria-selected={overviewTab === "assessments"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${overviewTab === "assessments" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setOverviewTab("assessments")}>Assessments</button><button type="button" role="tab" aria-selected={overviewTab === "performance"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${overviewTab === "performance" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setOverviewTab("performance")}>Performance table</button></div>
+              {overviewTab === "assessments" && <section className={`${panel} space-y-3`}>
                 <h2 className="font-semibold">
                   {book.subjectName} assessments
                 </h2>
@@ -1050,8 +1065,8 @@ export function TeacherCoursework({
                     </tbody>
                   </table>
                 </div>
-              </section>
-              <section className={`${panel} space-y-3`}>
+              </section>}
+              {overviewTab === "performance" && <section className={`${panel} space-y-3`}>
                 <h2 className="font-semibold">
                   {book.subjectName} performance
                 </h2>
@@ -1091,7 +1106,7 @@ export function TeacherCoursework({
                   </table>
                 </div>
                 <Pagination data={{ items: performanceRows, total: book.students.length, page: performancePageNumber, pageSize: performancePageSize }} update={setPerformancePage} pageSize={performancePageSize} changePageSize={(value) => { setPerformancePageSize(value); setPerformancePage(1); }} />
-              </section>
+              </section>}
             </>
           )}
         </>

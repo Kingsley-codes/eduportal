@@ -86,12 +86,13 @@ export function AssessmentTable({
           {items.map((item) => (
             <RecordRow
               key={item._id}
+              hideHeading={!showStudent}
               id={
                 showStudent
                   ? (item.student?.StudentID ?? item.student?.studentID)
                   : undefined
               }
-              heading={showStudent ? undefined : ""}
+              heading={undefined}
               label={
                 item.student
                   ? `${item.student.firstName} ${item.student.lastName}`

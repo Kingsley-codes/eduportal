@@ -10,9 +10,10 @@ import {
   type SetStateAction,
 } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeftRight, BriefcaseBusiness, CalendarDays, LayoutGrid, UserRound } from "lucide-react";
 import Workspace, { WorkspaceShell } from "@/components/workspace";
+import Dialog from "@/components/dialog";
 import { Feedback, useResource } from "@/components/operations/shared";
 import { secondaryClass } from "@/lib/api";
 import type { SidebarArea } from "@/components/sidebar";
@@ -100,9 +101,11 @@ export function TeachingFeedback({ requestedRole }: { requestedRole?: TeachingRo
 
 function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
   const pathname = usePathname();
+  const router = useRouter();
   const resource = useResource<Assignment[]>("/api/teacher/assignments");
   const [choices, setChoices] = useState<Partial<Record<TeachingRole, string>>>({});
   const [dirtyForm, setDirtyForm] = useState<string | null>(null);
+  const [pendingNavigation, setPendingNavigation] = useState<{ href?: string; proceed?: () => void } | null>(null);
   const active = resource.data?.filter(({ active }) => active) ?? [];
   const hasClass = active.some(({ kind }) => kind === "class");
   const hasSubject = active.some(({ kind }) => kind === "subject");
@@ -128,13 +131,16 @@ function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
   }, [dirtyForm]);
 
   function confirmNavigation(href?: string) {
-    return href === pathname || !dirtyForm || window.confirm("Discard your unsaved changes?");
+    if (href === pathname || !dirtyForm) return true;
+    setPendingNavigation({ href });
+    return false;
   }
 
   function chooseAssignment(id: string) {
-    if (role && id !== assignment?._id && confirmNavigation()) {
-      setChoices((previous) => ({ ...previous, [role]: id }));
-    }
+    if (!role || id === assignment?._id) return;
+    const proceed = () => setChoices((previous) => ({ ...previous, [role]: id }));
+    if (dirtyForm) setPendingNavigation({ proceed });
+    else proceed();
   }
 
   const overview = role && isTeachingRole(requestedRole)
@@ -179,6 +185,9 @@ function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
         confirmNavigation={confirmNavigation}
         sidebarFooter={otherRole ? (close) => <RoleSwitch close={close} /> : undefined}
       />
+      {pendingNavigation && <Dialog label="Discard unsaved changes" onClose={() => setPendingNavigation(null)}>
+        <div className="space-y-4"><div><h2 className="text-lg font-semibold">Leave without saving?</h2><p className="mt-1 text-sm text-muted">Your unsaved changes will be lost if you continue.</p></div><div className="flex justify-end gap-2"><button type="button" className={secondaryClass} onClick={() => setPendingNavigation(null)}>Keep editing</button><button type="button" className="inline-flex min-h-10 items-center rounded-md bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800" onClick={() => { const pending = pendingNavigation; setPendingNavigation(null); setDirtyForm(null); pending.proceed?.(); if (pending.href) router.push(pending.href); }}>Discard changes</button></div></div>
+      </Dialog>}
     </TeacherContext.Provider>
   );
 }

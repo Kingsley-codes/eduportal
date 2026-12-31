@@ -115,6 +115,7 @@ function RowActions({
 export function RecordRow({
   id,
   heading,
+  hideHeading = false,
   label,
   onView,
   actions = [],
@@ -122,6 +123,7 @@ export function RecordRow({
 }: {
   id?: string | null;
   heading?: string;
+  hideHeading?: boolean;
   label: string;
   onView: () => void;
   actions?: RowAction[];
@@ -140,7 +142,7 @@ export function RecordRow({
         }
       }}
     >
-      <th
+      {!hideHeading && <th
         role="rowheader"
         scope="row"
         className={
@@ -158,7 +160,7 @@ export function RecordRow({
         >
           {heading ?? id ?? "—"}
         </button>
-      </th>
+      </th>}
       {children}
       <td role="cell" className="record-table-actions text-right">
         <RowActions

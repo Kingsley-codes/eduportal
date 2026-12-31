@@ -220,6 +220,7 @@ export function TeacherAttendance({
     context.today > context.end ? context.end : context.today,
   );
   const [meetingDate, setMeetingDate] = useState("");
+  const [view, setView] = useState<"register" | "summary">("register");
   const [unsaved, setUnsaved] = useState(false);
   const [notice, setNotice] = useState("");
   const resource = useResource<Attendance>(
@@ -293,6 +294,7 @@ export function TeacherAttendance({
         retry={resource.reload}
         notice={notice}
       />
+      {data && <div role="tablist" aria-label="Attendance views" className="flex gap-2 overflow-x-auto border-b border-border"><button type="button" role="tab" aria-selected={view === "register"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${view === "register" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setView("register")}>Daily register</button><button type="button" role="tab" aria-selected={view === "summary"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${view === "summary" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setView("summary")}>Term summary</button></div>}
       {data && subject && (
         <details className={panel}>
           <summary className="cursor-pointer font-semibold">
@@ -356,7 +358,7 @@ export function TeacherAttendance({
           )}
         </details>
       )}
-      {data && (
+      {data && view === "register" && (
         <>
           <Register
             key={`${date}-${data.version}`}
@@ -371,7 +373,10 @@ export function TeacherAttendance({
               resource.reload();
             }}
           />
-          <section className={`${panel} space-y-4`}>
+        </>
+      )}
+      {data && view === "summary" && (
+        <section className={`${panel} space-y-4`}>
             <h3 className="font-semibold">Term attendance summary</h3>
             <p className="text-sm text-muted">
               {data.recordedDates.length} recorded · {data.missing} eligible
@@ -405,8 +410,7 @@ export function TeacherAttendance({
                 </tbody>
               </ResponsiveTable>
             )}
-          </section>
-        </>
+        </section>
       )}
     </div>
   );

@@ -55,6 +55,7 @@ function TeachingWorkspace({
   const [familyConversation, setFamilyConversation] = useState<{ parentId: string; name: string }>();
   const [rosterPage, setRosterPage] = useState(1);
   const [rosterPageSize, setRosterPageSize] = useState(20);
+  const [subjectView, setSubjectView] = useState<"selections" | "requests">("selections");
 
   useEffect(() => {
     return () => setDirtyForm((current) => (current === formId ? null : current));
@@ -138,17 +139,11 @@ function TeachingWorkspace({
         </section>
       )}
       {context.data && activity === "subjects" && (
-        <>
-        <TeacherSubjects
-          base={base}
-          roster={context.data.roster}
-          start={context.data.start}
-          end={context.data.end}
-          dirty={flag}
-          changed={context.reload}
-        />
-        {!subject && <SubjectChangeRequests base={base} />}
-        </>
+        <div className="space-y-4">
+          {!subject && <div role="tablist" aria-label="Class subject tools" className="flex gap-2 overflow-x-auto border-b border-border"><button type="button" role="tab" aria-selected={subjectView === "selections"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${subjectView === "selections" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setSubjectView("selections")}>Subject selections</button><button type="button" role="tab" aria-selected={subjectView === "requests"} className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${subjectView === "requests" ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`} onClick={() => setSubjectView("requests")}>Change requests</button></div>}
+          {(subject || subjectView === "selections") && <TeacherSubjects base={base} roster={context.data.roster} start={context.data.start} end={context.data.end} dirty={flag} changed={context.reload} />}
+          {!subject && subjectView === "requests" && <SubjectChangeRequests base={base} />}
+        </div>
       )}
       {context.data && activity === "family-links" && (
         <TeacherRelationships base={base} roster={context.data.roster} />
@@ -207,12 +202,15 @@ type SubjectChange = { _id: string; studentName: string; reason: string; request
 function SubjectChangeRequests({ base }: { base: string }) {
   const [items, setItems] = useState<SubjectChange[]>([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [reviewing, setReviewing] = useState<{ item: SubjectChange; decision: "approve" | "reject" }>();
   useEffect(() => {
     const controller = new AbortController();
-    api<SubjectChange[]>(`${base}/subject-change-requests`, { signal: controller.signal }).then(setItems).catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message); });
+    setLoading(true);
+    setError("");
+    api<SubjectChange[]>(`${base}/subject-change-requests`, { signal: controller.signal }).then(setItems).catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [base, attempt]);
   async function review(event: React.FormEvent<HTMLFormElement>) {
@@ -224,7 +222,7 @@ function SubjectChangeRequests({ base }: { base: string }) {
     catch (reason) { setError((reason as Error).message); }
     finally { setBusy(""); }
   }
-  return <section className={`${panel} space-y-4`}><header className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Class administration</p><h2 className="mt-1 text-lg font-semibold">Subject change requests</h2></div><span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-primary">{items.length} awaiting review</span></header>{error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">{error}</p>}<div className="grid gap-3">{items.map((item) => <article key={item._id} className="rounded-xl border border-border bg-background p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{item.studentName}</h3><p className="mt-1 text-xs text-muted">Requested {new Date(item.createdAt).toLocaleDateString()}</p></div><span className="rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-muted">After deadline</span></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted">Student’s reason</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6">{item.reason}</p></div><div><p className="text-xs font-semibold uppercase tracking-wide text-muted">Requested subjects</p><p className="mt-1 text-sm leading-6">{item.requestedSubjects.join(", ") || "No optional subjects"}</p></div></div><div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-3"><button type="button" className={secondaryClass} disabled={Boolean(busy)} onClick={() => setReviewing({ item, decision: "reject" })}>Decline request</button><button type="button" className={buttonClass} disabled={Boolean(busy)} onClick={() => setReviewing({ item, decision: "approve" })}>Approve change</button></div></article>)}</div>{!items.length && !error && <div className="rounded-xl border border-dashed border-border p-7 text-center"><p className="text-sm font-medium">No subject changes need review</p><p className="mt-1 text-xs text-muted">New requests from your assigned class will appear here.</p></div>}{reviewing && <Dialog label={reviewing.decision === "approve" ? "Approve subject change" : "Decline subject change"} onClose={() => { if (!busy) setReviewing(undefined); }}><form className="space-y-4" onSubmit={review}><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">{reviewing.item.studentName}</p><h3 className="mt-1 text-xl font-semibold">{reviewing.decision === "approve" ? "Approve this subject change?" : "Decline this request?"}</h3><p className="mt-2 text-sm text-muted">{reviewing.item.requestedSubjects.join(", ") || "No optional subjects"}</p></div><label className="grid gap-1.5 text-sm font-medium">Decision note<textarea className="min-h-24 w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary" name="reviewerNote" maxLength={500} required placeholder="Explain the decision for the student and audit history." /></label><Feedback error={error} /><div className="flex justify-end gap-2"><button className={secondaryClass} type="button" disabled={Boolean(busy)} onClick={() => setReviewing(undefined)}>Cancel</button><button className={buttonClass} disabled={Boolean(busy)}>{busy ? "Saving…" : reviewing.decision === "approve" ? "Confirm approval" : "Confirm decline"}</button></div></form></Dialog>}</section>;
+  return <section className={`${panel} space-y-4`}><header className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Class administration</p><h2 className="mt-1 text-lg font-semibold">Subject change requests</h2></div><span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-primary">{items.length} awaiting review</span></header>{error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">{error}</p>}{loading && <p className="text-sm text-muted">Loading subject change requests…</p>}<div className="grid gap-3">{items.map((item) => <article key={item._id} className="rounded-xl border border-border bg-background p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{item.studentName}</h3><p className="mt-1 text-xs text-muted">Requested {new Date(item.createdAt).toLocaleDateString()}</p></div><span className="rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-muted">After deadline</span></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted">Student’s reason</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6">{item.reason}</p></div><div><p className="text-xs font-semibold uppercase tracking-wide text-muted">Requested subjects</p><p className="mt-1 text-sm leading-6">{item.requestedSubjects.join(", ") || "No optional subjects"}</p></div></div><div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border pt-3"><button type="button" className={secondaryClass} disabled={Boolean(busy)} onClick={() => setReviewing({ item, decision: "reject" })}>Decline request</button><button type="button" className={buttonClass} disabled={Boolean(busy)} onClick={() => setReviewing({ item, decision: "approve" })}>Approve change</button></div></article>)}</div>{!loading && !items.length && !error && <div className="rounded-xl border border-dashed border-border p-7 text-center"><p className="text-sm font-medium">No subject changes need review</p><p className="mt-1 text-xs text-muted">New requests from your assigned class will appear here.</p></div>}{reviewing && <Dialog label={reviewing.decision === "approve" ? "Approve subject change" : "Decline subject change"} onClose={() => { if (!busy) setReviewing(undefined); }}><form className="space-y-4" onSubmit={review}><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">{reviewing.item.studentName}</p><h3 className="mt-1 text-xl font-semibold">{reviewing.decision === "approve" ? "Approve this subject change?" : "Decline this request?"}</h3><p className="mt-2 text-sm text-muted">{reviewing.item.requestedSubjects.join(", ") || "No optional subjects"}</p></div><label className="grid gap-1.5 text-sm font-medium">Decision note<textarea className="min-h-24 w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary" name="reviewerNote" maxLength={500} required placeholder="Explain the decision for the student and audit history." /></label><Feedback error={error} /><div className="flex justify-end gap-2"><button className={secondaryClass} type="button" disabled={Boolean(busy)} onClick={() => setReviewing(undefined)}>Cancel</button><button className={buttonClass} disabled={Boolean(busy)}>{busy ? "Saving…" : reviewing.decision === "approve" ? "Confirm approval" : "Confirm decline"}</button></div></form></Dialog>}</section>;
 }
 
 export default function TeacherActivity({
