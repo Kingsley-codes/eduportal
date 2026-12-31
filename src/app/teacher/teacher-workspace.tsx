@@ -11,7 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeftRight, BriefcaseBusiness, CalendarDays, LayoutGrid, UserRound } from "lucide-react";
+import { ArrowLeftRight, BookOpen, CalendarDays, LayoutGrid, MessageSquare, UserRound, Users } from "lucide-react";
 import Workspace, { WorkspaceShell } from "@/components/workspace";
 import Dialog from "@/components/dialog";
 import { Feedback, useResource } from "@/components/operations/shared";
@@ -149,6 +149,7 @@ function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
   const links = role
     ? [
         overview,
+        calendarLink,
         ...roleActivities[role].map((activity) => ({
           ...activities[activity],
           label: activityLabel(activity, role),
@@ -156,12 +157,24 @@ function TeacherShell(props: ComponentProps<typeof WorkspaceShell>) {
         })),
         { ...profileLink, href: teachingHref(role, "profile") },
       ]
-    : [overview, profileLink];
-  const teachingLinks = role ? links.slice(1, -1) : [];
+      : [overview, calendarLink, profileLink];
+  const teachingLinks = role ? links.slice(2, -1) : [];
+  const teachingGroup = (activities: string[]) => teachingLinks.filter(({ href }) =>
+    activities.some((activity) => href.endsWith(`/${activity}`)),
+  );
+  const studentLinks = teachingGroup(["roster", "subjects", "family-links", "attendance", "notes"]);
+  const learningLinks = teachingGroup(["assignments", "coursework", "reports", "promotions"]);
+  const communicationLinks = teachingGroup(["communication", "notifications"]);
   const areas: SidebarArea[] = [
     { href: overview.href, label: "Home", icon: LayoutGrid, links: [overview, calendarLink] },
-    ...(teachingLinks.length
-      ? [{ href: teachingLinks[0].href, label: "Teaching", icon: BriefcaseBusiness, links: teachingLinks }]
+    ...(studentLinks.length
+      ? [{ href: studentLinks[0]?.href ?? overview.href, label: "Students", icon: Users, links: studentLinks }]
+      : []),
+    ...(learningLinks.length
+      ? [{ href: learningLinks[0]?.href ?? overview.href, label: "Learning", icon: BookOpen, links: learningLinks }]
+      : []),
+    ...(communicationLinks.length
+      ? [{ href: communicationLinks[0]?.href ?? overview.href, label: "Communication", icon: MessageSquare, links: communicationLinks }]
       : []),
     { href: links[links.length - 1].href, label: "Account", icon: UserRound, links: [links[links.length - 1]] },
   ];

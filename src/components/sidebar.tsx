@@ -1,7 +1,7 @@
 ﻿"use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   LogOut,
   ArrowUpRight,
@@ -47,6 +47,7 @@ export default function Sidebar({
   const pathname = usePathname();
   const [error, setError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const [expandedAreas, setExpandedAreas] = useState<string[]>([]);
   const visibleLinks = links.filter(
     ({ requiredRole, requiredRoles }) =>
       (!requiredRole || requiredRole === account.role) &&
@@ -61,6 +62,12 @@ export default function Sidebar({
   const areaLinks = activeArea
     ? visibleLinks.filter(({ href }) => activeArea.links.some((item) => item.href === href))
     : visibleLinks;
+
+  useEffect(() => {
+    if (activeArea && close) {
+      setExpandedAreas((current) => current.includes(activeArea.href) ? current : [...current, activeArea.href]);
+    }
+  }, [activeArea?.href, close]);
 
   async function signOut() {
     if (confirmNavigation?.(`/${category}/login`) === false) return;
@@ -156,6 +163,40 @@ export default function Sidebar({
             ))}
           </nav>
         )}
+        {close && areas ? (
+          <nav aria-label="Workspace navigation" className="space-y-2 px-3 pb-4">
+            {areas.map((area) => {
+              const groupLinks = visibleLinks.filter(({ href }) => area.links.some((item) => item.href === href));
+              if (!groupLinks.length) return null;
+              const expanded = expandedAreas.includes(area.href);
+              const AreaIcon = area.icon;
+              return (
+                <section key={area.href} className="overflow-hidden rounded-lg border border-border">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setExpandedAreas((current) => expanded ? current.filter((href) => href !== area.href) : [...current, area.href])}
+                    className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm font-semibold hover:bg-background"
+                  >
+                    <AreaIcon size={17} className="text-primary" />
+                    <span className="flex-1">{area.label}</span>
+                    <span aria-hidden="true" className="text-muted">{expanded ? "−" : "+"}</span>
+                  </button>
+                  {expanded && <div className="space-y-1 border-t border-border p-2">{groupLinks.map((link) => {
+                    const Icon = link.icon;
+                    const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+                    return <Link key={link.href} href={link.href} onNavigate={(event) => {
+                      if (confirmNavigation?.(link.href) === false) event.preventDefault();
+                      else close();
+                    }} aria-current={active ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm ${active ? "bg-tint font-semibold text-primary" : "text-muted hover:bg-background hover:text-foreground"}`}>
+                      <Icon size={17} />{link.label}
+                    </Link>;
+                  })}</div>}
+                </section>
+              );
+            })}
+          </nav>
+        ) : (
         <nav aria-label="Workspace navigation" className="space-y-1 px-3">
           {areaLinks.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(href + "/");
@@ -179,6 +220,7 @@ export default function Sidebar({
             );
           })}
         </nav>
+        )}
         <div className="mt-auto p-6">
           {footer && <div className="mb-4">{footer}</div>}
           <Link
