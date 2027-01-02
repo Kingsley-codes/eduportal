@@ -6,7 +6,7 @@ import { secondaryClass, inputClass } from "@/lib/api";
 
 export type ChatContent = { body: string; imageData?: string };
 
-export function ImagePicker({ value, onChange }: { value?: string; onChange: (value?: string) => void }) {
+export function ImagePicker({ value, onChange, large = false }: { value?: string; onChange: (value?: string) => void; large?: boolean }) {
   function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -20,6 +20,15 @@ export function ImagePicker({ value, onChange }: { value?: string; onChange: (va
     reader.readAsDataURL(file);
     event.target.value = "";
   }
+  if (large) return <div className="space-y-2">
+    <label title={value ? "Change attached image" : "Attach image"} className="flex min-h-32 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background p-4 text-center transition hover:border-primary hover:bg-tint/40">
+      {value ? <img src={value} alt="Selected ticket attachment preview" className="max-h-40 max-w-full rounded-lg object-contain" /> : <ImagePlus size={28} className="text-primary" aria-hidden="true" />}
+      <span className="text-sm font-medium">{value ? "Change attached image" : "Add an image"}</span>
+      <span className="text-xs text-muted">PNG, JPEG or WebP, up to 2 MB</span>
+      <input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} />
+    </label>
+    {value && <button type="button" className="text-sm text-muted underline" onClick={() => onChange(undefined)}>Remove image</button>}
+  </div>;
   return <div className="flex h-11 shrink-0 items-center gap-1">
     <label title={value ? "Change attached image" : "Attach image"} aria-label={value ? "Change attached image" : "Attach image"} className={`${secondaryClass} size-11 cursor-pointer rounded-xl p-0`}><ImagePlus size={19} aria-hidden="true" /><input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} /></label>
     {value && <button type="button" title="Remove attached image" aria-label="Remove attached image" className="inline-flex size-8 items-center justify-center rounded-lg text-muted hover:bg-tint hover:text-foreground" onClick={() => onChange(undefined)}>×</button>}

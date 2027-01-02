@@ -30,7 +30,7 @@ import {
 
 const overviewLink = { href: "/teacher/dashboard", label: "Overview", icon: LayoutGrid };
 const profileLink = { href: "/teacher/profile", label: "My profile", icon: UserRound };
-const calendarLink = { href: "/teacher/calendar", label: "School calendar", icon: CalendarDays };
+const calendarLink = { href: "/teacher/calendar", label: "Timetable and calendar", icon: CalendarDays };
 
 function currentRole(requested: string, hasClass: boolean, hasSubject: boolean) {
   if (requested === "subject" && hasSubject) return "subject";

@@ -21,8 +21,22 @@ type ConversationContact = { studentId: string; student: string; name: string; p
 const contactColors = ["bg-emerald-600 text-white", "bg-sky-600 text-white", "bg-amber-500 text-slate-950", "bg-fuchsia-600 text-white", "bg-teal-600 text-white"];
 
 export function ConversationInbox({ side, contactsPath, basePath }: { side: "teacher" | "parent"; contactsPath: string; basePath: string }) {
-  const contacts = useResource<ConversationContact[]>(contactsPath, true);
+  const contacts = useResource<ConversationContact[]>(contactsPath);
   const [selectedKey, setSelectedKey] = useState("");
+  useEffect(() => {
+    const refresh = () => contacts.reload();
+    const onVisibilityChange = () => { if (document.visibilityState === "visible") refresh(); };
+    const origin = process.env.NEXT_PUBLIC_BACKEND_URL || (window.location.port === "3000" ? `${window.location.protocol}//${window.location.hostname}:4000` : window.location.origin);
+    const url = new URL("/ws", origin); url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    const socket = new WebSocket(url);
+    socket.addEventListener("message", (event) => {
+      try { if (JSON.parse(String(event.data)).type === "class-context-changed") refresh(); }
+      catch { /* Ignore other socket events. */ }
+    });
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => { socket.close(); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", onVisibilityChange); };
+  }, [contacts.reload]);
   const items = contacts.data ?? [];
   const keyOf = (item: ConversationContact) => side === "teacher" ? `${item.studentId}/${item.parentId}` : item.studentId;
   const selected = items.find((item) => keyOf(item) === selectedKey) ?? items[0];
@@ -64,7 +78,7 @@ function NoticeFeed({ path }: { path: string }) {
       const padded = key + "=".repeat((4 - (key.length % 4)) % 4);
       const applicationServerKey = Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
       const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
-      await api(`/${category}/push-subscription`, { method: "POST", body: JSON.stringify(subscription.toJSON()) });
+      await api(`/api/${category}/push-subscription`, { method: "POST", body: JSON.stringify({ endpoint: subscription.endpoint, keys: subscription.toJSON().keys }) });
       setPushState("Push notifications are enabled on this device.");
     } catch (error) { setPushState((error as Error).message || "Push notifications could not be enabled."); }
   }
@@ -73,7 +87,7 @@ function NoticeFeed({ path }: { path: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">Class notifications</h2>
         <div className="flex flex-wrap gap-2">
-        {(category === "parent" || category === "student") && <button className={secondaryClass} type="button" onClick={() => void enablePush()}>Enable push</button>}
+        {(category === "parent" || category === "teacher" || category === "student") && <button className={secondaryClass} type="button" onClick={() => void enablePush()}>Enable push</button>}
         <button
           className={secondaryClass}
           type="button"
@@ -128,7 +142,7 @@ export function Conversation({
   const { category } = usePortal();
   const resource = useResource<
     { _id: string; sender: string; body: string; imageData?: string | null; createdAt: string; editedAt?: string | null; deletedAt?: string | null; canEdit?: boolean }[]
-  >(path, true);
+  >(path);
   const reload = resource.reload;
   const action = useAction();
   const [imageData, setImageData] = useState<string>();
@@ -139,10 +153,14 @@ export function Conversation({
     const socket = new WebSocket(url);
     socket.addEventListener("message", (event) => {
       try {
-        if (JSON.parse(String(event.data)).type === "class-message") reload();
+        const type = JSON.parse(String(event.data)).type;
+        if (type === "class-message" || type === "class-context-changed") reload();
       } catch { /* Ignore non-event socket data. */ }
     });
-    return () => socket.close();
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") reload(); };
+    window.addEventListener("focus", reload);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => { socket.close(); window.removeEventListener("focus", reload); document.removeEventListener("visibilitychange", refreshWhenVisible); };
   }, [category, path, reload]);
   return (
     <section className={`${panel} overflow-hidden p-0`}>

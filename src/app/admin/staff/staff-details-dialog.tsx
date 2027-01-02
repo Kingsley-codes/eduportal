@@ -94,7 +94,7 @@ export default function StaffDetailsDialog({
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [action, setAction] = useState<StaffStatusAction>();
-  const [busy, setBusy] = useState<"status" | "email" | "role" | null>(null);
+  const [busy, setBusy] = useState<"status" | "email" | "role" | "profile" | null>(null);
   const endpoint = accountManagementPath(category, person._id);
 
   useEffect(() => {
@@ -349,6 +349,21 @@ export default function StaffDetailsDialog({
                 <ShieldCheck size={18} className="text-primary" /> Account
                 access
               </h3>
+              {detail && <form key={account.__v} className="grid gap-3 rounded-lg border border-border p-4" onSubmit={async (event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                setBusy("profile"); setActionError(""); setNotice("");
+                try {
+                  await api(endpoint, { method: "PATCH", body: JSON.stringify({ firstName: form.get("firstName"), lastName: form.get("lastName"), phone: form.get("phone"), version: account.__v }) });
+                  setNotice("Staff details updated."); refreshDetails(); onStatusChange();
+                } catch (error) { setActionError((error as Error).message); if (error instanceof ApiError && error.status === 409) refreshDetails(); }
+                finally { setBusy(null); }
+              }}>
+                <label>First name<input required name="firstName" defaultValue={account.firstName} className={inputClass} /></label>
+                <label>Last name<input required name="lastName" defaultValue={account.lastName} className={inputClass} /></label>
+                <label>Phone number<input type="tel" name="phone" defaultValue={account.phone ?? ""} className={inputClass} /></label>
+                <button className={secondaryClass} disabled={!canAct}>Save staff details</button>
+              </form>}
               {category === "admin" && account._id !== actorId && account.status !== "expelled" && (
                 <form onSubmit={updateAdminRole} className="mt-4 space-y-3 rounded-lg border border-border bg-background p-4">
                   <div><h4 className="text-sm font-semibold">Administrator role</h4><p className="mt-1 text-xs leading-5 text-muted">Changing this role revokes the administrator’s existing sessions.</p></div>

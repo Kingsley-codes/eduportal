@@ -10,7 +10,7 @@ const links: SidebarLink[] = [
   { href: "/student/subjects", label: "Subjects", icon: BookOpen },
   { href: "/student/coursework", label: "Coursework", icon: ClipboardList },
   { href: "/student/records", label: "Attendance and results", icon: ChartNoAxesColumn },
-  { href: "/student/calendar", label: "School calendar", icon: CalendarDays },
+  { href: "/student/calendar", label: "Timetable and calendar", icon: CalendarDays },
   { href: "/student/profile", label: "My profile", icon: UserRound },
 ];
 

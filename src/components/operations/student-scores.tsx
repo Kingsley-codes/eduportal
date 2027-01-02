@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ResponsiveTable, TableCell } from "./responsive-table";
 import { Feedback, useResource } from "./shared";
 import { secondaryClass } from "@/lib/api";
@@ -15,6 +16,9 @@ type Score = {
 
 export default function StudentScores() {
   const scores = useResource<Score[]>("/api/student/scores");
+  const [subject, setSubject] = useState("all");
+  const subjects = [...new Set((scores.data ?? []).map((item) => item.subject))].sort((a, b) => a.localeCompare(b));
+  const visibleScores = (scores.data ?? []).filter((item) => subject === "all" || item.subject === subject);
   return (
     <section
       className="mb-8 overflow-hidden rounded-xl border border-border bg-surface"
@@ -29,6 +33,8 @@ export default function StudentScores() {
             Assignment, test and exam marks for the current term.
           </p>
         </div>
+        <div className="flex flex-wrap items-end gap-2">
+        {subjects.length > 0 && <label className="grid gap-1 text-sm font-medium">Filter by subject<select aria-label="Filter published scores by subject" className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal" value={subject} onChange={(event) => setSubject(event.target.value)}><option value="all">All subjects</option>{subjects.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>}
         <button
           type="button"
           className={secondaryClass}
@@ -37,6 +43,7 @@ export default function StudentScores() {
         >
           Refresh scores
         </button>
+        </div>
       </header>
       {(scores.error || scores.loading) && (
         <div className="px-4 py-3 sm:px-6">
@@ -47,7 +54,7 @@ export default function StudentScores() {
           />
         </div>
       )}
-      {scores.data?.length ? (
+      {scores.data?.length && visibleScores.length ? (
         <ResponsiveTable label="Published scores">
           <thead role="rowgroup" className="bg-tint">
             <tr role="row">
@@ -66,7 +73,7 @@ export default function StudentScores() {
             </tr>
           </thead>
           <tbody role="rowgroup">
-            {scores.data.map((item) => (
+            {visibleScores.map((item) => (
               <tr role="row" key={item.componentId}>
                 <th role="rowheader" scope="row" className="font-medium">
                   {item.subject}
@@ -82,6 +89,8 @@ export default function StudentScores() {
             ))}
           </tbody>
         </ResponsiveTable>
+      ) : scores.data?.length ? (
+        <p className="p-4 text-sm text-muted sm:px-6">No published scores for this subject.</p>
       ) : (
         scores.data && (
           <p className="p-4 text-sm text-muted sm:px-6">

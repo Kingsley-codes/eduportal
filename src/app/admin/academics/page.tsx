@@ -398,6 +398,7 @@ function Assignments({ catalog }: { catalog: Catalog }) {
           />
           <Select label="Class" value={armId} onChange={setArmId} required>
             <option value="">Select class</option>
+            {catalog.levels.filter((level) => level.active && !level.usesDepartments && !catalog.arms.some((arm) => arm.active && arm.levelId === level._id)).map((level) => <option key={level._id} value={level._id}>{level.name}</option>)}
             {catalog.arms
               .filter(
                 (item) =>

@@ -27,6 +27,13 @@ type Assignment = {
   score?: { units: number; feedback?: string } | null;
 };
 
+type AssignmentStatus = "all" | "submitted" | "overdue" | "not_due";
+
+function assignmentStatus(item: Assignment): Exclude<AssignmentStatus, "all"> {
+  if (item.submittedAt) return "submitted";
+  return item.overdue ? "overdue" : "not_due";
+}
+
 function Work({ item, reload }: { item: Assignment; reload: () => void }) {
   const action = useAction();
   const [photos, setPhotos] = useState<File[]>([]);
@@ -117,6 +124,11 @@ function Work({ item, reload }: { item: Assignment; reload: () => void }) {
 
 export default function StudentCoursework() {
   const resource = useResource<Assignment[]>("/api/student/coursework");
+  const [status, setStatus] = useState<AssignmentStatus>("all");
+  const assignments = resource.data ?? [];
+  const visibleAssignments = assignments.filter(
+    (item) => status === "all" || assignmentStatus(item) === status,
+  );
   return (
     <div className="space-y-4">
       <Heading title="Coursework" />
@@ -125,13 +137,37 @@ export default function StudentCoursework() {
         loading={resource.loading}
         retry={resource.reload}
       />
-      {resource.data?.map((item) => (
+      {assignments.length > 0 && (
+        <div className={`${panel} flex flex-wrap items-center justify-between gap-3`}>
+          <label className="grid gap-1 text-sm font-medium">
+            Filter assignments
+            <select
+              aria-label="Filter assignments by status"
+              className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as AssignmentStatus)}
+            >
+              <option value="all">All statuses</option>
+              <option value="submitted">Submitted</option>
+              <option value="overdue">Overdue</option>
+              <option value="not_due">Unsubmitted, not yet due</option>
+            </select>
+          </label>
+          <p className="text-sm text-muted" aria-live="polite">
+            Showing {visibleAssignments.length} of {assignments.length} assignments
+          </p>
+        </div>
+      )}
+      {visibleAssignments.map((item) => (
         <Work key={item.componentId} item={item} reload={resource.reload} />
       ))}
       {resource.data?.length === 0 && (
         <p className={panel}>
           There are no published assignments for your subjects.
         </p>
+      )}
+      {assignments.length > 0 && visibleAssignments.length === 0 && (
+        <p className={panel}>There are no assignments with this status.</p>
       )}
     </div>
   );

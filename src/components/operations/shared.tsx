@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, inputClass, secondaryClass } from "@/lib/api";
 export { Field } from "@/components/form-field";
 
@@ -94,7 +94,7 @@ export function useResource<T>(path: string | null, keepDataOnReload = false) {
       keepDataOnReload && state?.path === path ? state.data : current?.data,
     error: current?.error,
     loading: Boolean(path && !current),
-    reload: () => setAttempt((value) => value + 1),
+    reload: useCallback(() => setAttempt((value) => value + 1), []),
   };
 }
 

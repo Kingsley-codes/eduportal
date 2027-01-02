@@ -126,8 +126,8 @@ function StudentProfile({
 
 export function TeacherNotes({ base, roster, subject }: { base: string; roster: RosterStudent[]; subject: boolean }) {
   const { category } = usePortal();
-  const resource = useResource<Note[]>(`${base}/notes`, true);
-  const contacts = useResource<{ teacherId: string; name: string; role: string; subjects?: string[] }[]>(`${base}/notes/contacts`, true);
+  const resource = useResource<Note[]>(`${base}/notes`);
+  const contacts = useResource<{ teacherId: string; name: string; role: string; subjects?: string[] }[]>(`${base}/notes/contacts`);
   const reload = resource.reload;
   const action = useAction();
   const [selectedTeacher, setSelectedTeacher] = useState("");
@@ -140,9 +140,12 @@ export function TeacherNotes({ base, roster, subject }: { base: string; roster: 
     const origin = process.env.NEXT_PUBLIC_BACKEND_URL || (window.location.port === "3000" ? `${window.location.protocol}//${window.location.hostname}:4000` : window.location.origin);
     const url = new URL("/ws", origin); url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(url);
-    socket.addEventListener("message", (event) => { try { if (JSON.parse(String(event.data)).type === "teacher-note") reload(); } catch { /* Ignore other socket events. */ } });
-    return () => socket.close();
-  }, [category, base, reload]);
+    socket.addEventListener("message", (event) => { try { const type = JSON.parse(String(event.data)).type; if (type === "teacher-note") reload(); if (type === "class-context-changed") { reload(); contacts.reload(); } } catch { /* Ignore other socket events. */ } });
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") { reload(); contacts.reload(); } };
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => { socket.close(); window.removeEventListener("focus", refreshWhenVisible); document.removeEventListener("visibilitychange", refreshWhenVisible); };
+  }, [category, base, reload, contacts.reload]);
   const teachers = contacts.data ?? [];
   const activeTeacher = teachers.find(({ teacherId }) => teacherId === selectedTeacher) ?? teachers[0];
   const notes = (resource.data ?? []).filter((item) => subject || !activeTeacher || item.teacherId === activeTeacher.teacherId);

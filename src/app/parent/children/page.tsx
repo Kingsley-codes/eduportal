@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, buttonClass, inputClass, secondaryClass } from "@/lib/api";
 import { isRecentLinkRequest } from "@/lib/family-links";
+import Dialog from "@/components/dialog";
 
 type Child = {
   _id: string;
@@ -29,6 +30,7 @@ export default function ChildrenPage() {
   const [name, setName] = useState("");
   const [admissionNumber, setAdmissionNumber] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showLinkForm, setShowLinkForm] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -73,6 +75,7 @@ export default function ChildrenPage() {
       });
       setSelected([]);
       setNotice("Your requests were sent to the school for review.");
+      setShowLinkForm(false);
       setLoadError("");
       setReload((value) => value + 1);
     } catch (error) {
@@ -148,12 +151,27 @@ export default function ChildrenPage() {
         )}
       </section>
       <section className="rounded-xl border border-border bg-surface p-5 sm:p-6">
-        <h2 className="font-semibold">Find and link a child</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Find and link a child</h2>
+            <p className="mt-1 text-sm text-muted">Request a link to another student.</p>
+          </div>
+          <button type="button" className={buttonClass} onClick={() => setShowLinkForm(true)}>
+            Find and link a child
+          </button>
+        </div>
+        {notice && <p role="status" className="mt-3 text-sm text-primary">{notice}</p>}
+      </section>
+      {showLinkForm && <Dialog label="Find and link a child" onClose={() => setShowLinkForm(false)}>
+        <div className="space-y-4">
+        <div>
+          <h2 className="font-semibold">Find and link a child</h2>
         <p className="mt-2 text-sm text-muted">
           Enter the name and admission number the school has on file. The school
           will confirm the relationship before the child appears in your linked
           list.
         </p>
+        </div>
         <form
           onSubmit={findChild}
           className="mt-4 grid items-end gap-3 md:grid-cols-[1fr_1fr_auto]"
@@ -194,11 +212,6 @@ export default function ChildrenPage() {
             className="mt-3 text-sm text-red-700 dark:text-red-300"
           >
             {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="mt-3 text-sm text-primary">
-            {notice}
           </p>
         )}
         {match && (
@@ -263,7 +276,11 @@ export default function ChildrenPage() {
             </button>
           </>
         )}
-      </section>
+        <div className="flex justify-end">
+          <button type="button" className={secondaryClass} onClick={() => setShowLinkForm(false)}>Close</button>
+        </div>
+        </div>
+      </Dialog>}
       <Link href="/parent/dashboard" className={secondaryClass}>
         Go to dashboard
       </Link>

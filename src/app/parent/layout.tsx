@@ -11,7 +11,7 @@ const links: SidebarLink[] = [
   { href: "/parent/support", label: "School support", icon: LifeBuoy },
   { href: "/parent/fees", label: "Term fees", icon: Receipt },
   { href: "/parent/profile", label: "My profile", icon: UserRound },
-  { href: "/parent/calendar", label: "School calendar", icon: CalendarDays },
+  { href: "/parent/calendar", label: "Timetable and calendar", icon: CalendarDays },
 ];
 
 const areas: SidebarArea[] = [

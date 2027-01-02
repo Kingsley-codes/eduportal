@@ -1,5 +1,6 @@
 "use client";
 
+import { WeeklyLessons, type Slot } from "@/components/portal-pages/timetable";
 import { ResponsiveTable, TableCell } from "@/components/operations/responsive-table";
 import { useState, type FormEvent } from "react";
 import { buttonClass, inputClass, secondaryClass } from "@/lib/api";
@@ -16,6 +17,9 @@ import {
 type Attendance = {
   version: number;
   eligible: boolean;
+  recorded: boolean;
+  periods: {start:string;end:string}[];
+  periodStart?: string;
   entries: {
     enrollmentId: string;
     name: string;
@@ -23,6 +27,7 @@ type Attendance = {
     present: boolean;
   }[];
   meetings: string[];
+  weekly: Slot[];
   meetingVersion: number;
   recordedDates: string[];
   missing: number;
@@ -48,7 +53,7 @@ function Register({
       .filter((item) => item.present)
       .map((item) => item.enrollmentId),
   );
-  const [edit, setEdit] = useState(!data.version);
+  const [edit, setEdit] = useState(!data.recorded);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const canEdit = edit && data.eligible;
@@ -61,7 +66,8 @@ function Register({
         rosterIds: data.entries.map(({ enrollmentId }) => enrollmentId),
         presentIds: present,
         version: data.version,
-        ...(data.version ? { reason } : {}),
+        period:data.periodStart,
+        ...(data.recorded ? { reason } : {}),
       });
       dirty(false);
       changed();
@@ -72,16 +78,16 @@ function Register({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold">
-            {data.version ? "Saved register" : "Unrecorded register"}
+            {data.recorded ? "Saved register" : "Unrecorded register"}
           </h3>
-          {(data.version || canEdit) && (
+          {(data.recorded || canEdit) && (
             <p className="mt-1 text-sm text-muted">
               {present.length} present · {data.entries.length - present.length}{" "}
               {canEdit ? "unchecked" : "absent"}
             </p>
           )}
         </div>
-        {data.version > 0 && !edit && data.eligible && (
+        {data.recorded && !edit && data.eligible && (
           <button
             type="button"
             className={secondaryClass}
@@ -115,7 +121,7 @@ function Register({
           registers also require a scheduled meeting.
         </p>
       )}
-      {(data.eligible || data.version > 0) &&
+      {(data.eligible || data.recorded) &&
         (data.entries.length ? (
           <>
           <ResponsiveTable label="Attendance register" className="rounded-lg border border-border">
@@ -174,7 +180,7 @@ function Register({
         ))}
       {canEdit && data.entries.length > 0 && (
         <>
-          {data.version ? (
+          {data.recorded ? (
             <label className="grid gap-2 text-sm font-medium">
               Correction reason
               <textarea
@@ -195,7 +201,7 @@ function Register({
           <button className={buttonClass} disabled={action.busy}>
             {action.busy
               ? "Saving…"
-              : data.version
+              : data.recorded
                 ? "Save correction"
                 : "Save attendance"}
           </button>
@@ -219,14 +225,13 @@ export function TeacherAttendance({
   const [date, setDate] = useState(
     context.today > context.end ? context.end : context.today,
   );
-  const [meetingDate, setMeetingDate] = useState("");
+  const [period,setPeriod] = useState("");
   const [view, setView] = useState<"register" | "summary">("register");
   const [unsaved, setUnsaved] = useState(false);
   const [notice, setNotice] = useState("");
   const resource = useResource<Attendance>(
-    `${base}/attendance?date=${encodeURIComponent(date || context.today)}`,
+    `${base}/attendance?date=${encodeURIComponent(date || context.today)}&period=${encodeURIComponent(period)}`,
   );
-  const meetingAction = useAction();
   const data = resource.data;
   function flag(value: boolean) {
     setUnsaved(value);
@@ -237,23 +242,8 @@ export function TeacherAttendance({
       return;
     flag(false);
     setDate(value);
+    setPeriod("");
     setNotice("");
-  }
-  function changeMeetings(dates: string[]) {
-    if (
-      !data ||
-      (unsaved && !window.confirm("Discard your unsaved attendance changes?"))
-    )
-      return;
-    void meetingAction.run(async () => {
-      await send(`${base}/meetings`, "PATCH", {
-        dates,
-        version: data.meetingVersion,
-      });
-      setMeetingDate("");
-      flag(false);
-      resource.reload();
-    });
   }
   return (
     <div className="space-y-4">
@@ -269,6 +259,11 @@ export function TeacherAttendance({
             onChange={(event) => openDate(event.target.value)}
           />
         </div>
+        {subject && data && <label>Scheduled lesson<select className={inputClass} value={data.meetings.includes(date) ? date : ""} onChange={(e) => openDate(e.target.value)}><option value="">Choose a date</option>{data.meetings.filter((d) => d <= context.today).map((d) => <option key={d} value={d}>{d} {data.weekly.filter((s) => s.day === new Date(d+"T00:00:00Z").getUTCDay()).map((s) => s.start+"–"+s.end).join(", ")}</option>)}</select></label>}
+        {data && data.periods.length > 0 && <label>Lesson time<select className={inputClass} value={data.periodStart} onChange={(e) => {
+          if (unsaved && !window.confirm("Discard your unsaved attendance changes?")) return;
+          flag(false);setPeriod(e.target.value);
+        }}>{data.periods.map((p) => <option key={p.start} value={p.start}>{p.start}–{p.end}</option>)}</select></label>}
         {data && data.recordedDates.length > 0 && (
           <label className="grid gap-2 text-sm font-medium">
             Saved registers
@@ -296,79 +291,19 @@ export function TeacherAttendance({
         notice={notice}
       />
       {data && view === "register" && subject && (
-        <details className={panel}>
-          <summary className="cursor-pointer font-semibold">
-            Subject meeting dates ({data.meetings.length})
-          </summary>
-          <form
-            className="mt-4 flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (meetingDate && !data.meetings.includes(meetingDate))
-                changeMeetings([...data.meetings, meetingDate]);
-            }}
-          >
-            <Field
-              label="Meeting date"
-              type="date"
-              min={context.start}
-              max={context.end}
-              value={meetingDate}
-              onChange={(event) => setMeetingDate(event.target.value)}
-              required
-            />
-            <button
-              className={secondaryClass}
-              disabled={
-                meetingAction.busy ||
-                !meetingDate ||
-                data.meetings.includes(meetingDate)
-              }
-            >
-              Add meeting
-            </button>
-          </form>
-          <Feedback error={meetingAction.error} />
-          {data.meetings.length > 0 && (
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {data.meetings.map((day) => (
-                <li
-                  key={day}
-                  className="flex items-center gap-2 rounded-md bg-tint px-3 py-2 text-sm"
-                >
-                  {day}
-                  {!data.recordedDates.includes(day) && (
-                    <button
-                      type="button"
-                      aria-label={`Remove meeting on ${day}`}
-                      disabled={meetingAction.busy}
-                      className="font-medium text-primary hover:underline"
-                      onClick={() =>
-                        changeMeetings(
-                          data.meetings.filter((value) => value !== day),
-                        )
-                      }
-                    >
-                      Remove
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </details>
+        <WeeklyLessons key={data.meetingVersion} base={base} weekly={data.weekly} version={data.meetingVersion} saved={resource.reload}/>
       )}
       {data && view === "register" && (
         <>
           <Register
-            key={`${date}-${data.version}`}
+            key={`${date}-${data.periodStart}-${data.version}`}
             data={data}
             base={base}
             date={date || context.today}
             dirty={flag}
             changed={() => {
               setNotice(
-                data.version ? "Attendance corrected." : "Attendance saved.",
+                data.recorded ? "Attendance corrected." : "Attendance saved.",
               );
               resource.reload();
             }}
@@ -380,7 +315,7 @@ export function TeacherAttendance({
             <h3 className="font-semibold">Term attendance summary</h3>
             <p className="text-sm text-muted">
               {data.recordedDates.length} recorded · {data.missing} eligible
-              dates unrecorded
+              registers unrecorded
             </p>
             {data.summary.length > 0 && (
               <ResponsiveTable label="Term attendance summary" className="rounded-lg border border-border">

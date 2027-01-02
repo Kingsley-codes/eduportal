@@ -328,7 +328,6 @@ export function StudentAssignments({
 }) {
   const resource = useResource<Book[]>(`${base}/coursework`, true);
   const [componentId, setComponentId] = useState("");
-  const [scoreModalComponentId, setScoreModalComponentId] = useState("");
   const [configure, setConfigure] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const [notice, setNotice] = useState("");
@@ -896,6 +895,7 @@ export function TeacherCoursework({
   dirty: (value: boolean) => void;
 }) {
   const resource = useResource<Book[]>(`${base}/coursework`, true);
+  const [scoreModalComponentId, setScoreModalComponentId] = useState("");
   const [bookId, setBookId] = useState("");
   const [componentId, setComponentId] = useState("");
   const [reviewComponentId, setReviewComponentId] = useState("");
@@ -1180,7 +1180,7 @@ export function TeacherCoursework({
         <Dialog
           label={`Enter scores for ${scoreModalComponent.label}`}
           wide
-          onClose={() => setScoreModalComponentId("")}
+          onClose={() => switchView(() => setScoreModalComponentId(""))}
         >
           <div className="p-4 sm:p-6">
             <div className="mb-4 flex items-start justify-between gap-4">
@@ -1189,7 +1189,7 @@ export function TeacherCoursework({
                 <h2 className="mt-1 text-xl font-semibold">{scoreModalComponent.label}</h2>
                 <p className="mt-1 text-sm text-muted">{book.subjectName} · {marks(scoreModalComponent.maxUnits)} marks</p>
               </div>
-              <button type="button" className={secondaryClass} onClick={() => setScoreModalComponentId("")}>Close</button>
+              <button type="button" className={secondaryClass} onClick={() => switchView(() => setScoreModalComponentId(""))}>Close</button>
             </div>
             <ScoreForm
               key={`${book._id}-${scoreModalComponent._id}-${book.version}`}

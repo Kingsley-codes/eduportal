@@ -16,11 +16,13 @@ export type Report = {
     className: string;
     department?: string;
     average: number;
+    position?:number;
     promotion: string | null;
     subjects: {
       subjectId: string;
       name: string;
       total: number;
+      average?:number;
       grade: string;
       position: number;
       components: { label: string; maxUnits: number; units: number }[];
@@ -47,7 +49,7 @@ export function ReportSummary({ data }: { data: Report["snapshot"] }) {
             <tr>
               <th>Subject</th>
               <th>Marks</th>
-              <th>Total</th>
+              <th>Class average</th><th>Total</th>
               <th>Grade</th>
               <th>Position</th>
             </tr>
@@ -64,7 +66,7 @@ export function ReportSummary({ data }: { data: Report["snapshot"] }) {
                     )
                     .join(" · ")}
                 </td>
-                <td>{subject.total / 100}</td>
+                <td>{subject.average === undefined ? "—" : (subject.average/100).toFixed(1)}</td><td>{subject.total / 100}</td>
                 <td>{subject.grade}</td>
                 <td>{subject.position}</td>
               </tr>
@@ -73,7 +75,7 @@ export function ReportSummary({ data }: { data: Report["snapshot"] }) {
         </table>
       </div>
       <p className="text-sm">
-        Overall average {(data.average / 100).toFixed(2)}%
+        Overall average {(data.average / 100).toFixed(2)}% {data.position && " · Overall position "+data.position}
       </p>
       <ul className="text-sm text-muted">
         {data.attendance.map(({ subjectId, present, absent }) => (

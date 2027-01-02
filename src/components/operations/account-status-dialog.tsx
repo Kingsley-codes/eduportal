@@ -44,14 +44,15 @@ export default function AccountStatusDialog({
         className="mt-4 space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          const reason = String(
+          const suspendedUntil = String(new FormData(event.currentTarget).get("suspendedUntil") ?? "");
+    const reason = String(
             new FormData(event.currentTarget).get("reason") ?? "",
           ).trim();
           void request.run(async () => {
             if (!reason)
               throw new Error("Enter a reason for the status change.");
             try {
-              await updateAccountStatus(category, account, action.status, reason);
+              await updateAccountStatus(category, account, action.status, reason, suspendedUntil);
             } catch (error) {
               if (error instanceof ApiError && error.status === 409) refresh();
               throw error;
@@ -71,6 +72,7 @@ export default function AccountStatusDialog({
             rows={3}
           />
         </label>
+        {category === "student" && action.status === "suspended" && <label className="grid gap-2 text-sm font-medium">Suspension end date (optional)<input type="date" name="suspendedUntil" className={inputClass} /></label>}
         <Feedback error={request.error} />
         <div className="flex justify-end gap-2">
           <button

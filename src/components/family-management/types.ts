@@ -25,7 +25,7 @@ export type Directory = {
 };
 export type FamilyDetail = {
   account: FamilyAccount;
-  children: (FamilyAccount & { pending: boolean })[];
+  children: (FamilyAccount & { pending: boolean; linked?:boolean; decision?:string })[];
   parents: FamilyAccount[];
   history: {
     _id: string;

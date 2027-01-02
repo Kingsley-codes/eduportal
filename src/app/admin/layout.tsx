@@ -30,7 +30,7 @@ import {
 
 const links: SidebarLink[] = [
   { href: "/admin/dashboard", label: "Overview", icon: LayoutGrid },
-  { href: "/admin/calendar", label: "School calendar", icon: CalendarRange },
+  { href: "/admin/calendar", label: "Timetable and calendar", icon: CalendarRange },
   {
     href: "/admin/staff",
     label: "Staff directory",

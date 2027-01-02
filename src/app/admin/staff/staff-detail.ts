@@ -45,12 +45,13 @@ export function updateAccountStatus(
   account: Pick<Account, "_id" | "__v">,
   status: StaffStatusAction["status"],
   reason: string,
+  suspendedUntil?: string,
 ) {
   return api<Pick<Account, "status" | "__v">>(
     accountManagementPath(category, account._id),
     {
       method: "PATCH",
-      body: JSON.stringify({ status, reason, version: account.__v }),
+      body: JSON.stringify({ status, reason, suspendedUntil: suspendedUntil || undefined, version: account.__v }),
     },
   );
 }

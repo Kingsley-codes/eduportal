@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
+import { usePortal } from "@/components/portal-context";
 import Dialog from "@/components/dialog";
 import { ContactDetails } from "@/components/operations/application-fields";
 import { send } from "@/components/operations/shared";
@@ -35,6 +36,7 @@ export default function FamilyDetails({
   onClose: () => void;
   onChange: () => void;
 }) {
+  const {account: actor} = usePortal();
   const [detail, setDetail] = useState<FamilyDetail>();
   const [action, setAction] = useState<StaffStatusAction>();
   const [error, setError] = useState("");
@@ -71,7 +73,11 @@ export default function FamilyDetails({
   }, [category, parentQuery]);
   const account = detail?.account ?? person;
   const currentLevel = catalog.data?.levels.find((level) => level._id === account.levelId);
-  const placementLevels = catalog.data?.levels.filter((level) => placementOperation === "transfer" ? level._id === account.levelId : level.rank === (currentLevel?.rank ?? 0) + (placementOperation === "promote" ? 1 : -1)) ?? [];
+  const levels = (catalog.data?.levels ?? []).filter((level) => level.active);
+  const upwards = placementOperation === "promote";
+  const adjacent = levels.filter((level) => level.rank !== undefined && currentLevel?.rank !== undefined && (upwards ? level.rank > currentLevel.rank : level.rank < currentLevel.rank))
+    .sort((a,b) => upwards ? (a.rank ?? 0) - (b.rank ?? 0) : (b.rank ?? 0) - (a.rank ?? 0))[0];
+  const placementLevels = account.status === "pending" ? levels : levels.filter((level) => level._id === (placementOperation === "transfer" ? account.levelId : adjacent?._id));
   const placementArms = catalog.data?.arms.filter((arm) => arm.levelId === targetLevel && arm.active) ?? [];
 
   function refresh() {
@@ -104,6 +110,7 @@ export default function FamilyDetails({
   function updateStatus(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!detail || !action || busy || !canChangeStatus(action.status)) return;
+    const suspendedUntil = String(new FormData(event.currentTarget).get("suspendedUntil") ?? "");
     const reason = String(
       new FormData(event.currentTarget).get("reason") ?? "",
     ).trim();
@@ -113,7 +120,7 @@ export default function FamilyDetails({
     }
     void change(
       () =>
-        updateAccountStatus(category, detail.account, action.status, reason),
+        updateAccountStatus(category, detail.account, action.status, reason, suspendedUntil),
       "Account status updated.",
     );
   }
@@ -249,7 +256,7 @@ export default function FamilyDetails({
                           {child.firstName} {child.lastName}
                         </p>
                         <StaffStatus
-                          status={child.pending ? "pending" : "linked"}
+                          status={child.pending ? "pending" : child.linked ? "linked" : child.decision ?? "unlinked"}
                         />
                       </div>
                       <p>
@@ -261,6 +268,12 @@ export default function FamilyDetails({
                         <p>Date of birth · {child.dateOfBirth.slice(0, 10)}</p>
                       )}
                       <p className="break-all text-muted">{child.email}</p>
+                      {actor.role === "superadmin" && !child.pending && (child.decision === "approved" || child.decision === "rejected") && <form className="grid gap-2" onSubmit={(event) => {
+                        event.preventDefault();
+                        const reason = new FormData(event.currentTarget).get("reason");
+                        void change(() => send(endpoint+"/children/"+child._id+"/override","PATCH",{decision:child.decision === "approved" ? "rejected" : "approved", reason,version:account.__v}),"Guardian decision updated.");
+                      }}><label>Override reason<input className={inputClass} name="reason" required maxLength={500}/></label>
+                        <button className={secondaryClass} disabled={busy}>{child.decision === "approved" ? "Reverse approval and unlink" : "Reverse rejection and link"}</button></form>}
                       {child.pending && (
                         <div className="flex flex-wrap gap-2">
                           <button
@@ -312,7 +325,7 @@ export default function FamilyDetails({
                 <ul className="grid gap-2 sm:grid-cols-2">{parentOptions.filter((parent) => !detail.parents.some((linked) => linked._id === parent._id)).map((parent) => <li key={parent._id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 text-sm"><span>{parent.firstName} {parent.lastName}<span className="block text-xs text-muted">{parent.email}</span></span><button type="button" disabled={busy} className={buttonClass} onClick={() => void change(() => send(`${endpoint}/parents/${parent._id}`, "PATCH", { linked: true }), "Parent linked.")}>Link</button></li>)}</ul>
               </section>
             )}
-            {category === "student" && <section className="space-y-3 rounded-xl border border-border bg-surface p-4"><h3 className="font-semibold">Class placement</h3><p className="text-sm text-muted">Transfer to another arm in this level, or move one level up or down.</p><form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void change(() => send(`${endpoint}/placement`, "PATCH", { operation: placementOperation, levelId: targetLevel, armId: targetArm || undefined, departmentId: placementArms.find((arm) => arm._id === targetArm)?.departmentId || undefined, reason: String(form.get("reason") ?? "") }), "Student placement updated."); }}><label className="grid gap-1 text-sm">Action<select className={inputClass} value={placementOperation} onChange={(event) => { setPlacementOperation(event.target.value as typeof placementOperation); setTargetLevel(""); setTargetArm(""); }}><option value="transfer">Transfer arm</option><option value="promote">Promote one class</option><option value="demote">Demote one class</option></select></label><label className="grid gap-1 text-sm">Target class<select required className={inputClass} value={targetLevel} onChange={(event) => { setTargetLevel(event.target.value); setTargetArm(""); }}><option value="">Choose class</option>{placementLevels.map((level) => <option key={level._id} value={level._id}>{level.name}</option>)}</select></label>{placementArms.length > 0 && <label className="grid gap-1 text-sm">Target arm<select required className={inputClass} value={targetArm} onChange={(event) => setTargetArm(event.target.value)}><option value="">Choose arm</option>{placementArms.map((arm) => <option key={arm._id} value={arm._id}>{arm.name}</option>)}</select></label>}<label className="grid gap-1 text-sm sm:col-span-2">Reason<input className={inputClass} name="reason" required maxLength={500} /></label><div className="sm:col-span-2"><button className={buttonClass} disabled={busy || !targetLevel || (placementArms.length > 0 && !targetArm)}>Save placement</button></div></form>{catalog.error && <p role="alert" className="text-sm text-red-700">{catalog.error}</p>}</section>}
+            {category === "student" && <section className="space-y-3 rounded-xl border border-border bg-surface p-4"><h3 className="font-semibold">Class placement</h3><p className="text-sm text-muted">{account.status === "pending" ? "Correct the requested class and its department before admission." : "Transfer to another arm in this level, or move one level up or down."}</p><form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void change(() => send(`${endpoint}/placement`, "PATCH", { operation: account.status === "pending" ? "correct" : placementOperation, levelId: targetLevel, armId: targetArm || undefined, departmentId: placementArms.find((arm) => arm._id === targetArm)?.departmentId || undefined, reason: String(form.get("reason") ?? "") }), "Student placement updated."); }}>{account.status !== "pending" && <label className="grid gap-1 text-sm">Action<select className={inputClass} value={placementOperation} onChange={(event) => { setPlacementOperation(event.target.value as typeof placementOperation); setTargetLevel(""); setTargetArm(""); }}><option value="transfer">Transfer arm</option><option value="promote">Promote one class</option><option value="demote">Demote one class</option></select></label>}<label className="grid gap-1 text-sm">Target class<select required className={inputClass} value={targetLevel} onChange={(event) => { setTargetLevel(event.target.value); setTargetArm(""); }}><option value="">Choose class</option>{placementLevels.map((level) => <option key={level._id} value={level._id}>{level.name}</option>)}</select></label>{placementArms.length > 0 && <label className="grid gap-1 text-sm">Target arm<select required className={inputClass} value={targetArm} onChange={(event) => setTargetArm(event.target.value)}><option value="">Choose arm</option>{placementArms.map((arm) => <option key={arm._id} value={arm._id}>{arm.name}</option>)}</select></label>}<label className="grid gap-1 text-sm sm:col-span-2">Reason<input className={inputClass} name="reason" required maxLength={500} /></label><div className="sm:col-span-2"><button className={buttonClass} disabled={busy || !targetLevel || (placementArms.length > 0 && !targetArm)}>Save placement</button></div></form>{catalog.error && <p role="alert" className="text-sm text-red-700">{catalog.error}</p>}</section>}
             <section className="space-y-3 border-t border-border pt-4">
               <h3 className="font-semibold">Account actions</h3>
               <div className="flex flex-wrap gap-2">
@@ -378,7 +391,8 @@ export default function FamilyDetails({
                       rows={2}
                     />
                   </label>
-                  <button disabled={busy} className={buttonClass}>
+                  {category === "student" && action.status === "suspended" && <label className="grid gap-2 text-sm font-medium">Suspension end date (optional)<input type="date" name="suspendedUntil" className={inputClass} /></label>}
+        <button disabled={busy} className={buttonClass}>
                     Confirm {action.label.toLowerCase()}
                   </button>
                 </form>
