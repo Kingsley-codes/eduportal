@@ -61,9 +61,36 @@ export function Notices({ path, refresh }: { path: string; refresh?: number }) {
 }
 
 function NoticeFeed({ path }: { path: string }) {
-  const resource = useResource<Notice[]>(path, true);
   const { category } = usePortal();
   const [pushState, setPushState] = useState("");
+  const base = `/api/${category}`;
+  const preferences = useResource<{ email: boolean; push: boolean }>(category === "admin" ? null : base + "/notification-preferences", true);
+  const [readFilter, setReadFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const family = category === "parent" || category === "student";
+  const query = new URLSearchParams();
+  if (family && readFilter !== "all") query.set("read", readFilter);
+  if (family && search.trim()) query.set("q", search.trim());
+  const resource = useResource<Notice[]>(query.size ? path + "?" + query : path, true);
+  const items = (resource.data ?? []).filter((item) => family ||
+    [item.title, item.body, item.className].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  async function preference(channel: "email" | "push", enabled: boolean) {
+    try {
+      await api(base + "/notification-preferences", { method: "PATCH", body: JSON.stringify({ [channel]: enabled }) });
+      preferences.reload();
+    } catch (error) { setPushState((error as Error).message); }
+  }
+  async function disablePush() {
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await api(base + "/push-subscription", { method: "DELETE", body: JSON.stringify({ endpoint: subscription.endpoint }) });
+        await subscription.unsubscribe();
+      }
+      setPushState("Push notifications are disabled on this device.");
+    } catch (error) { setPushState((error as Error).message); }
+  }
   async function enablePush() {
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !publicKey) {
@@ -73,12 +100,13 @@ function NoticeFeed({ path }: { path: string }) {
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") { setPushState("Notification permission was not granted."); return; }
-      const registration = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.register("/sw.js");
+      const registration = await navigator.serviceWorker.ready;
       const key = publicKey.replace(/-/g, "+").replace(/_/g, "/");
       const padded = key + "=".repeat((4 - (key.length % 4)) % 4);
       const applicationServerKey = Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
-      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
-      await api(`/api/${category}/push-subscription`, { method: "POST", body: JSON.stringify({ endpoint: subscription.endpoint, keys: subscription.toJSON().keys }) });
+      const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+      await api(base + "/push-subscription", { method: "POST", body: JSON.stringify({ endpoint: subscription.endpoint, keys: subscription.toJSON().keys }) });
       setPushState("Push notifications are enabled on this device.");
     } catch (error) { setPushState((error as Error).message || "Push notifications could not be enabled."); }
   }
@@ -87,7 +115,7 @@ function NoticeFeed({ path }: { path: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">Class notifications</h2>
         <div className="flex flex-wrap gap-2">
-        {(category === "parent" || category === "teacher" || category === "student") && <button className={secondaryClass} type="button" onClick={() => void enablePush()}>Enable push</button>}
+        {(category === "parent" || category === "teacher" || category === "student") && <><button disabled={preferences.data?.push === false} className={secondaryClass} type="button" onClick={() => void enablePush()}>Enable device push</button><button className={secondaryClass} type="button" onClick={() => void disablePush()}>Disable device push</button></>}
         <button
           className={secondaryClass}
           type="button"
@@ -97,6 +125,13 @@ function NoticeFeed({ path }: { path: string }) {
         </button>
         </div>
       </div>
+      {preferences.data && <fieldset className="flex flex-wrap gap-4"><legend>Notification channels</legend>
+        {(["email", "push"] as const).map((channel) => <label key={channel}><input type="checkbox" checked={preferences.data![channel]} onChange={(event) => void preference(channel, event.target.checked)} /> {channel === "email" ? "Email" : "Push"}</label>)}
+      </fieldset>}
+      {preferences.error && <p role="alert">{preferences.error}</p>}
+      <div className="flex flex-wrap gap-2"><input aria-label="Search notices" maxLength={100} placeholder="Search notices" className={inputClass} value={search} onChange={(event) => setSearch(event.target.value)} />
+        {(category === "student" || category === "parent") && <select aria-label="Read status" className={inputClass} value={readFilter} onChange={(event) => setReadFilter(event.target.value)}><option value="all">All notices</option><option value="unread">Unread</option><option value="read">Read</option></select>}
+      </div>
       {pushState && <p role="status" className="text-xs text-muted">{pushState}</p>}
       <Feedback
         error={resource.error}
@@ -105,7 +140,7 @@ function NoticeFeed({ path }: { path: string }) {
       />
       {resource.data && (
         <ul className="divide-y divide-border">
-          {resource.data.map((item) => (
+          {items.map((item) => (
             <li key={item._id} className="flex flex-wrap items-start justify-between gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{item.title}</h3>{(category === "parent" || category === "student") && <span className={`rounded-full px-2 py-0.5 text-xs ${item.isRead ? "bg-tint text-muted" : "bg-primary/10 text-primary"}`}>{item.isRead ? "Read" : "Unread"}</span>}</div>
@@ -116,13 +151,13 @@ function NoticeFeed({ path }: { path: string }) {
                 <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.body}</p>
               </div>
               {(category === "parent" || category === "student") && <div className="flex gap-2">
-                {!item.isRead && <button type="button" className={secondaryClass} onClick={() => void api(`/${category}/notices/${item._id}/read`, { method: "POST", body: "{}" }).then(resource.reload)}>Mark read</button>}
-                <button type="button" className={secondaryClass} onClick={() => void api(`/${category}/notices/${item._id}`, { method: "DELETE", body: "{}" }).then(resource.reload)}>Delete</button>
+                {!item.isRead && <button type="button" className={secondaryClass} onClick={() => void api(`${base}/notices/${item._id}/read`, { method: "POST", body: "{}" }).then(resource.reload).catch((error: Error) => setPushState(error.message))}>Mark read</button>}
+                <button type="button" className={secondaryClass} onClick={() => void api(`${base}/notices/${item._id}`, { method: "DELETE", body: "{}" }).then(resource.reload).catch((error: Error) => setPushState(error.message))}>Delete</button>
               </div>}
             </li>
           ))}
-          {!resource.data.length && (
-            <li className="py-2 text-sm text-muted">No notifications yet.</li>
+          {!items.length && (
+            <li className="py-2 text-sm text-muted">No matching notices.</li>
           )}
         </ul>
       )}
